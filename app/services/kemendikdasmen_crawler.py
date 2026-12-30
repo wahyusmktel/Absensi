@@ -400,3 +400,199 @@ class KemendikdasmenCrawler:
             enriched_count = sum(1 for ok in results if ok)
 
         return schools, enriched_count
+
+    @classmethod
+    async def crawl_region_stream(
+        cls,
+        *,
+        kode_prov: str,
+        kode_kab: Optional[str] = None,
+        kode_kec: Optional[str] = None,
+        bentuk: str = "SMP",
+        status_filter: str = "",
+        include_details: bool = True,
+        concurrency: int = 12,
+    ):
+        """
+        Async generator yang mengalirkan event progress real-time saat crawl Kemendikdasmen RI:
+        - stage='regions'   : Memetakan daftar kecamatan
+        - stage='districts' : Crawl daftar sekolah per kecamatan (progress 10% -> 45%)
+        - stage='details'   : Crawl detail lengkap + Akreditasi + GPS per sekolah (progress 45% -> 95%)
+        - stage='collected' : Hasil akhir (schools, scope_label, enriched_count)
+        """
+        yield {
+            "stage": "regions",
+            "percent": 5,
+            "message": "Menghubungi referensi.data.kemendikdasmen.go.id & memetakan wilayah...",
+        }
+
+        provs = await cls.fetch_provinces()
+        prov_obj = next((p for p in provs if p["kode"] == kode_prov), None)
+        if not prov_obj:
+            raise ValueError(f"Kode provinsi '{kode_prov}' tidak ditemukan di Kemendikdasmen.")
+        nama_prov = prov_obj["nama"]
+
+        district_targets: List[Tuple[str, str, str, str]] = []
+        if kode_kab and kode_kab.strip():
+            kabs = await cls.fetch_regencies(kode_prov)
+            kab_obj = next((k for k in kabs if k["kode"] == kode_kab.strip()), None)
+            if not kab_obj:
+                raise ValueError(f"Kode kabupaten/kota '{kode_kab}' tidak ditemukan pada {nama_prov}.")
+            kecs = await cls.fetch_districts(kab_obj["kode"])
+            if kode_kec and kode_kec.strip():
+                kec_obj = next((kc for kc in kecs if kc["kode"] == kode_kec.strip()), None)
+                if not kec_obj:
+                    raise ValueError(f"Kode kecamatan '{kode_kec}' tidak ditemukan pada {kab_obj['nama']}.")
+                district_targets.append((kab_obj["kode"], kab_obj["nama"], kec_obj["kode"], kec_obj["nama"]))
+                scope_label = f"{kec_obj['nama']}, {kab_obj['nama']}, {nama_prov}"
+            else:
+                for kc in kecs:
+                    district_targets.append((kab_obj["kode"], kab_obj["nama"], kc["kode"], kc["nama"]))
+                scope_label = f"{kab_obj['nama']}, {nama_prov}"
+        else:
+            kabs = await cls.fetch_regencies(kode_prov)
+            yield {
+                "stage": "regions",
+                "percent": 8,
+                "message": f"Memuat daftar kecamatan dari {len(kabs)} Kabupaten/Kota di {nama_prov}...",
+            }
+            sem_kab = asyncio.Semaphore(10)
+
+            async def _get_kecs_for_kab(kab_item: dict):
+                async with sem_kab:
+                    kecs_list = await cls.fetch_districts(kab_item["kode"])
+                    return [(kab_item["kode"], kab_item["nama"], kc["kode"], kc["nama"]) for kc in kecs_list]
+
+            nested = await asyncio.gather(*[_get_kecs_for_kab(kb) for kb in kabs])
+            for group in nested:
+                district_targets.extend(group)
+            scope_label = nama_prov
+
+        total_districts = max(len(district_targets), 1)
+        yield {
+            "stage": "districts",
+            "percent": 10,
+            "current": 0,
+            "total": total_districts,
+            "found": 0,
+            "message": f"Ditemukan {total_districts} kecamatan di {scope_label}. Memulai crawl daftar sekolah...",
+        }
+
+        bentuk_clean = (bentuk or "").strip().upper()
+        status_clean = (status_filter or "").strip().lower()
+        collected: List[dict] = []
+        done_districts = 0
+        sem = asyncio.Semaphore(concurrency)
+        limits = httpx.Limits(max_connections=concurrency + 5, max_keepalive_connections=concurrency)
+
+        async with httpx.AsyncClient(headers=HTTP_HEADERS, follow_redirects=True, timeout=25.0, limits=limits) as client:
+            async def _crawl_one(item: Tuple[str, str, str, str]):
+                k_kab, n_kab, k_kec, n_kec = item
+                url = f"{BASE_DOMAIN}/satpen/dikdas/{k_kec}/3?jalur=jf&status=all"
+                async with sem:
+                    try:
+                        r = await client.get(url)
+                        if r.status_code != 200:
+                            return n_kec, []
+                        parsed = cls._parse_district_table(
+                            r.text,
+                            kode_prov=kode_prov,
+                            nama_prov=nama_prov,
+                            kode_kab=k_kab,
+                            nama_kab=n_kab,
+                            kode_kec=k_kec,
+                            nama_kec=n_kec,
+                        )
+                        return n_kec, parsed
+                    except Exception:
+                        return n_kec, []
+
+            district_tasks = [asyncio.create_task(_crawl_one(t)) for t in district_targets]
+            district_end_pct = 45 if include_details else 92
+
+            for fut in asyncio.as_completed(district_tasks):
+                n_kec, parsed_rows = await fut
+                done_districts += 1
+                for s in parsed_rows:
+                    if bentuk_clean and bentuk_clean != "ALL" and (s.get("bentuk_pendidikan") or "").upper() != bentuk_clean:
+                        continue
+                    if status_clean and (s.get("status_satuan_pendidikan") or "").lower() != status_clean:
+                        continue
+                    collected.append(s)
+
+                pct = 10 + int((done_districts / total_districts) * (district_end_pct - 10))
+                yield {
+                    "stage": "districts",
+                    "percent": pct,
+                    "current": done_districts,
+                    "total": total_districts,
+                    "found": len(collected),
+                    "current_item": n_kec,
+                    "message": f"Crawl {n_kec} ({done_districts}/{total_districts} kecamatan) — {len(collected)} sekolah ditemukan",
+                }
+
+            # Tahap 2: Crawl Detail Lengkap Paralel (Akreditasi, Kontak, GPS)
+            enriched_count = 0
+            if include_details and collected:
+                total_schools = len(collected)
+                done_schools = 0
+                yield {
+                    "stage": "details",
+                    "percent": 46,
+                    "current": 0,
+                    "total": total_schools,
+                    "message": f"Mengambil detail lengkap (Akreditasi, Kontak & GPS) untuk {total_schools} sekolah...",
+                }
+
+                async def _enrich_one(item: dict):
+                    clean_npsn = re.sub(r"\D", "", str(item.get("npsn") or ""))
+                    if not clean_npsn:
+                        return item, False
+                    url = f"{BASE_DOMAIN}/satpen/detail/{clean_npsn}"
+                    async with sem:
+                        try:
+                            resp = await client.get(url)
+                            if resp.status_code != 200:
+                                return item, False
+                            detail = cls._parse_detail_html(resp.text, clean_npsn, url)
+                            if not detail:
+                                return item, False
+                            for k in (
+                                "akreditasi", "nomor_telepon", "email", "website",
+                                "lintang", "bujur", "alamat_jalan", "nama_desa",
+                                "nama_kecamatan", "nama_kabupaten", "nama_provinsi",
+                            ):
+                                if detail.get(k) not in (None, ""):
+                                    item[k] = detail[k]
+                            return item, True
+                        except Exception:
+                            return item, False
+
+                detail_tasks = [asyncio.create_task(_enrich_one(s)) for s in collected]
+                # Kirim update tiap selesai (atau throttle ringan bila > 100 sekolah agar UI tetap mulus)
+                step_emit = 1 if total_schools <= 100 else max(total_schools // 60, 2)
+
+                for fut in asyncio.as_completed(detail_tasks):
+                    item, ok = await fut
+                    done_schools += 1
+                    if ok:
+                        enriched_count += 1
+                    if done_schools % step_emit == 0 or done_schools == total_schools:
+                        pct = 46 + int((done_schools / total_schools) * 48)
+                        yield {
+                            "stage": "details",
+                            "percent": pct,
+                            "current": done_schools,
+                            "total": total_schools,
+                            "enriched": enriched_count,
+                            "current_item": f"{item.get('nama', '')} ({item.get('npsn', '')})",
+                            "message": f"Detail & GPS: {item.get('nama', '')} ({done_schools}/{total_schools})",
+                        }
+
+        yield {
+            "stage": "collected",
+            "percent": 96,
+            "schools": collected,
+            "scope_label": scope_label,
+            "enriched_count": enriched_count,
+        }

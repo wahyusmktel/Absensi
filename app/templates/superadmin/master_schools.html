@@ -17,7 +17,7 @@
       Data Pokok Sekolah Indonesia (Resmi Kemendikdasmen)
     </h1>
     <p class="text-sm text-slate-500 mt-0.5">
-      Crawl langsung dari <a href="https://referensi.data.kemendikdasmen.go.id/satpen/dikdas/000000/0" target="_blank" rel="noopener" class="font-semibold text-brand-600 hover:underline">referensi.data.kemendikdasmen.go.id</a> ke JSON lokal (<code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">app/data/sekolah_indonesia.json</code>).
+      Crawl real-time langsung dari <a href="https://referensi.data.kemendikdasmen.go.id/satpen/dikdas/000000/0" target="_blank" rel="noopener" class="font-semibold text-brand-600 hover:underline">referensi.data.kemendikdasmen.go.id</a> ke JSON lokal (<code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">app/data/sekolah_indonesia.json</code>).
     </p>
   </div>
 
@@ -28,13 +28,13 @@
     <button type="button" onclick="openCreateModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-brand-50 text-brand-700 border border-brand-200 text-sm font-semibold transition">
       <i class="fa-solid fa-plus"></i> Tambah Manual
     </button>
-    <a href="/superadmin/master-schools/export-excel?search={{ search }}&status_filter={{ status_filter }}&jenjang={{ jenjang }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+    <a id="btnExportExcel" href="/superadmin/master-schools/export-excel?search={{ search }}&status_filter={{ status_filter }}&jenjang={{ jenjang }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
       <i class="fa-solid fa-file-excel"></i> Export Excel
     </a>
   </div>
 </div>
 
-<!-- Kartu Ringkasan Statistik -->
+<!-- Kartu Ringkasan Statistik (Diperbarui Real-Time via SPA) -->
 <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
   <div class="bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4 shadow-sm">
     <div class="w-12 h-12 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center text-xl shrink-0">
@@ -42,7 +42,7 @@
     </div>
     <div>
       <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Data Lokal Aktif</div>
-      <div class="text-2xl font-extrabold text-slate-900">{{ stats.total_active }}</div>
+      <div id="statTotalActive" class="text-2xl font-extrabold text-slate-900">{{ stats.total_active }}</div>
       <div class="text-xs text-slate-400">Tersimpan di JSON lokal</div>
     </div>
   </div>
@@ -53,7 +53,7 @@
     </div>
     <div>
       <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Sekolah Negeri</div>
-      <div class="text-2xl font-extrabold text-slate-900">{{ stats.total_negeri }}</div>
+      <div id="statTotalNegeri" class="text-2xl font-extrabold text-slate-900">{{ stats.total_negeri }}</div>
       <div class="text-xs text-slate-400">Status Negeri di JSON</div>
     </div>
   </div>
@@ -64,8 +64,8 @@
     </div>
     <div>
       <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Sekolah Swasta</div>
-      <div class="text-2xl font-extrabold text-slate-900">{{ stats.total_swasta }}</div>
-      <div class="text-xs text-slate-400">{{ stats.provinces_covered }} provinsi terdata</div>
+      <div id="statTotalSwasta" class="text-2xl font-extrabold text-slate-900">{{ stats.total_swasta }}</div>
+      <div id="statProvincesCovered" class="text-xs text-slate-400">{{ stats.provinces_covered }} provinsi terdata</div>
     </div>
   </div>
 
@@ -75,24 +75,24 @@
     </div>
     <div class="min-w-0">
       <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Ukuran JSON Lokal</div>
-      <div class="text-2xl font-extrabold text-slate-900">{{ stats.file_size_kb }} KB</div>
-      <div class="text-[11px] text-slate-400 truncate" title="{{ stats.last_synced_at }}">
+      <div id="statFileSize" class="text-2xl font-extrabold text-slate-900">{{ stats.file_size_kb }} KB</div>
+      <div id="statLastSynced" class="text-[11px] text-slate-400 truncate" title="{{ stats.last_synced_at }}">
         Crawl: {{ stats.last_synced_at[:16]|replace('T', ' ') if stats.last_synced_at and stats.last_synced_at != '-' else 'Belum ada' }}
       </div>
     </div>
   </div>
 </div>
 
-<!-- Form Pencarian & Filter -->
+<!-- Form Pencarian & Filter (SPA Instan Tanpa Reload) -->
 <div class="bg-white rounded-2xl border border-slate-200 p-4 mb-5 shadow-sm">
-  <form method="get" action="/superadmin/master-schools" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+  <form id="spaFilterForm" onsubmit="event.preventDefault(); loadSchoolsSPA(1);" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
     <div class="md:col-span-5">
-      <label class="form-label">Pencarian Sekolah</label>
-      <input type="text" name="search" value="{{ search }}" placeholder="Cari NPSN, nama sekolah, alamat, desa, kecamatan, kabupaten, provinsi..." class="pp-input">
+      <label class="form-label">Pencarian Sekolah (SPA Instan)</label>
+      <input type="text" id="filterSearch" name="search" value="{{ search }}" oninput="debouncedSpaSearch()" placeholder="Cari NPSN, nama sekolah, alamat, desa, kecamatan, kabupaten, provinsi..." class="pp-input">
     </div>
     <div class="md:col-span-2">
       <label class="form-label">Jenjang</label>
-      <select name="jenjang" class="pp-input">
+      <select id="filterJenjang" name="jenjang" onchange="loadSchoolsSPA(1)" class="pp-input">
         <option value="">Semua Jenjang</option>
         {% for j in ['SMP', 'MTs', 'SD', 'MI'] %}
         <option value="{{ j }}" {% if (jenjang or '')|upper == j|upper %}selected{% endif %}>{{ j }}</option>
@@ -101,26 +101,31 @@
     </div>
     <div class="md:col-span-2">
       <label class="form-label">Status</label>
-      <select name="status_filter" class="pp-input">
+      <select id="filterStatus" name="status_filter" onchange="loadSchoolsSPA(1)" class="pp-input">
         <option value="">Semua Status</option>
         <option value="Negeri" {% if status_filter == 'Negeri' %}selected{% endif %}>Negeri</option>
         <option value="Swasta" {% if status_filter == 'Swasta' %}selected{% endif %}>Swasta</option>
       </select>
     </div>
     <div class="md:col-span-3 flex gap-2">
-      <button type="submit" data-loading-text="Mencari..." class="flex-1 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition">
+      <button type="submit" data-no-loading="true" class="flex-1 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition">
         <i class="fa-solid fa-magnifying-glass mr-1"></i> Cari
       </button>
-      <a href="/superadmin/master-schools" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-semibold">Reset</a>
+      <button type="button" onclick="resetSpaFilter()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-semibold">Reset</button>
     </div>
   </form>
 </div>
 
-<!-- Tabel Data Pokok Sekolah (Paginasi 10 Data/Halaman) -->
-<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+<!-- Tabel Data Pokok Sekolah (SPA + Paginasi 10 Data/Halaman) -->
+<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden relative">
+  <!-- Progress Bar Tipis SPA Loading -->
+  <div id="spaTableLoader" class="hidden h-1 w-full bg-brand-100 overflow-hidden">
+    <div class="h-full w-1/2 bg-brand-600 animate-pulse rounded-r-full"></div>
+  </div>
+
   <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-    <span>Menampilkan <strong>{{ schools|length }}</strong> dari <strong>{{ total_count }}</strong> sekolah cocok</span>
-    <span>Halaman {{ page }} / {{ total_pages }} (10 data per halaman)</span>
+    <span id="spaTableSummary">Menampilkan <strong>{{ schools|length }}</strong> dari <strong>{{ total_count }}</strong> sekolah cocok</span>
+    <span id="spaPageSummary">Halaman {{ page }} / {{ total_pages }} (10 data per halaman)</span>
   </div>
 
   <div class="overflow-x-auto">
@@ -135,7 +140,7 @@
           <th class="text-center w-44">Aksi</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="spaSchoolsTbody">
         {% for s in schools %}
         <tr>
           <td class="text-center text-slate-400 font-semibold">{{ (page - 1) * 10 + loop.index }}</td>
@@ -168,65 +173,33 @@
           </td>
           <td class="text-center whitespace-nowrap">
             <div class="inline-flex items-center gap-1">
-              <button
-                type="button"
-                title="Lihat Detail"
-                onclick="openDetailModal(this)"
-                data-npsn="{{ s.npsn }}"
-                data-nama="{{ s.nama }}"
-                data-bentuk="{{ s.bentuk_pendidikan }}"
-                data-status="{{ s.status_satuan_pendidikan }}"
-                data-akreditasi="{{ s.akreditasi }}"
-                data-alamat="{{ s.alamat_jalan }}"
-                data-desa="{{ s.nama_desa }}"
-                data-kecamatan="{{ s.nama_kecamatan }}"
-                data-kabupaten="{{ s.nama_kabupaten }}"
-                data-provinsi="{{ s.nama_provinsi }}"
-                data-telp="{{ s.nomor_telepon }}"
-                data-email="{{ s.email }}"
-                data-website="{{ s.website }}"
-                data-lintang="{{ s.lintang or '' }}"
-                data-bujur="{{ s.bujur or '' }}"
-                data-source="{{ s.source_url or '' }}"
-                class="w-8 h-8 rounded-lg border border-slate-200 hover:border-brand-300 hover:bg-brand-50 text-slate-600 hover:text-brand-600 inline-flex items-center justify-center transition"
-              >
+              <button type="button" title="Lihat Detail" onclick="openDetailModal(this)"
+                data-npsn="{{ s.npsn }}" data-nama="{{ s.nama }}" data-bentuk="{{ s.bentuk_pendidikan }}"
+                data-status="{{ s.status_satuan_pendidikan }}" data-akreditasi="{{ s.akreditasi }}"
+                data-alamat="{{ s.alamat_jalan }}" data-desa="{{ s.nama_desa }}" data-kecamatan="{{ s.nama_kecamatan }}"
+                data-kabupaten="{{ s.nama_kabupaten }}" data-provinsi="{{ s.nama_provinsi }}"
+                data-telp="{{ s.nomor_telepon }}" data-email="{{ s.email }}" data-website="{{ s.website }}"
+                data-lintang="{{ s.lintang or '' }}" data-bujur="{{ s.bujur or '' }}" data-source="{{ s.source_url or '' }}"
+                class="w-8 h-8 rounded-lg border border-slate-200 hover:border-brand-300 hover:bg-brand-50 text-slate-600 hover:text-brand-600 inline-flex items-center justify-center transition">
                 <i class="fa-solid fa-eye text-xs"></i>
               </button>
-
-              <form method="post" action="/superadmin/master-schools/enrich/{{ s.npsn }}" class="inline">
-                <button type="submit" title="Crawl Detail Lengkap (Akreditasi, Email, Telp, GPS) dari Kemendikdasmen" data-loading-text="" class="w-8 h-8 rounded-lg border border-slate-200 hover:border-sky-300 hover:bg-sky-50 text-sky-600 inline-flex items-center justify-center transition">
-                  <i class="fa-solid fa-arrows-rotate text-xs"></i>
-                </button>
-              </form>
-
-              <button
-                type="button"
-                title="Edit Data"
-                onclick="openEditModal(this)"
-                data-id="{{ s.id }}"
-                data-npsn="{{ s.npsn }}"
-                data-nama="{{ s.nama }}"
-                data-bentuk="{{ s.bentuk_pendidikan }}"
-                data-status="{{ s.status_satuan_pendidikan }}"
-                data-akreditasi="{{ s.akreditasi }}"
-                data-alamat="{{ s.alamat_jalan }}"
-                data-desa="{{ s.nama_desa }}"
-                data-kecamatan="{{ s.nama_kecamatan }}"
-                data-kabupaten="{{ s.nama_kabupaten }}"
-                data-provinsi="{{ s.nama_provinsi }}"
-                data-telp="{{ s.nomor_telepon }}"
-                data-email="{{ s.email }}"
-                data-website="{{ s.website }}"
-                class="w-8 h-8 rounded-lg border border-slate-200 hover:border-amber-300 hover:bg-amber-50 text-amber-600 inline-flex items-center justify-center transition"
-              >
+              <button type="button" title="Crawl Detail Lengkap (Akreditasi, Email, Telp, GPS)" onclick="enrichRowSPA('{{ s.npsn }}', this)"
+                class="w-8 h-8 rounded-lg border border-slate-200 hover:border-sky-300 hover:bg-sky-50 text-sky-600 inline-flex items-center justify-center transition">
+                <i class="fa-solid fa-arrows-rotate text-xs"></i>
+              </button>
+              <button type="button" title="Edit Data" onclick="openEditModal(this)"
+                data-id="{{ s.id }}" data-npsn="{{ s.npsn }}" data-nama="{{ s.nama }}" data-bentuk="{{ s.bentuk_pendidikan }}"
+                data-status="{{ s.status_satuan_pendidikan }}" data-akreditasi="{{ s.akreditasi }}"
+                data-alamat="{{ s.alamat_jalan }}" data-desa="{{ s.nama_desa }}" data-kecamatan="{{ s.nama_kecamatan }}"
+                data-kabupaten="{{ s.nama_kabupaten }}" data-provinsi="{{ s.nama_provinsi }}"
+                data-telp="{{ s.nomor_telepon }}" data-email="{{ s.email }}" data-website="{{ s.website }}"
+                class="w-8 h-8 rounded-lg border border-slate-200 hover:border-amber-300 hover:bg-amber-50 text-amber-600 inline-flex items-center justify-center transition">
                 <i class="fa-solid fa-pen-to-square text-xs"></i>
               </button>
-
-              <form method="post" action="/superadmin/master-schools/{{ s.id }}/delete" data-confirm-delete="{{ s.nama }} (NPSN: {{ s.npsn }})" class="inline">
-                <button type="submit" title="Hapus (Soft Delete)" class="w-8 h-8 rounded-lg border border-slate-200 hover:border-rose-300 hover:bg-rose-50 text-rose-600 inline-flex items-center justify-center transition">
-                  <i class="fa-solid fa-trash-can text-xs"></i>
-                </button>
-              </form>
+              <button type="button" title="Hapus (Soft Delete)" onclick="deleteRowSPA('{{ s.id }}', '{{ s.nama|e }} (NPSN: {{ s.npsn }})')"
+                class="w-8 h-8 rounded-lg border border-slate-200 hover:border-rose-300 hover:bg-rose-50 text-rose-600 inline-flex items-center justify-center transition">
+                <i class="fa-solid fa-trash-can text-xs"></i>
+              </button>
             </div>
           </td>
         </tr>
@@ -235,7 +208,7 @@
           <td colspan="6" class="text-center py-12 text-slate-400">
             <i class="fa-solid fa-cloud-arrow-down text-3xl text-brand-300 mb-3 block"></i>
             <div class="font-semibold text-slate-600">Data Pokok Sekolah Lokal Masih Kosong</div>
-            <p class="text-xs text-slate-400 mt-1">Klik tombol <strong>Crawl Kemendikdasmen</strong> di kanan atas untuk menarik data resmi per Provinsi, Kabupaten/Kota, Kecamatan, atau NPSN.</p>
+            <p class="text-xs text-slate-400 mt-1">Klik tombol <strong>Crawl Kemendikdasmen</strong> di kanan atas untuk menarik data resmi secara real-time.</p>
           </td>
         </tr>
         {% endfor %}
@@ -243,33 +216,15 @@
     </table>
   </div>
 
-  <!-- Paginasi 10 Data / Halaman -->
-  {% if total_pages > 1 %}
-  <div class="px-5 py-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-    <span class="text-xs text-slate-500">Halaman <strong>{{ page }}</strong> dari <strong>{{ total_pages }}</strong></span>
-    <ul class="pagination">
-      <li class="page-item {% if page <= 1 %}disabled{% endif %}">
-        <a class="page-link" href="/superadmin/master-schools?page={{ page - 1 }}&search={{ search }}&status_filter={{ status_filter }}&jenjang={{ jenjang }}">&laquo;</a>
-      </li>
-      {% for p in range(1, total_pages + 1) %}
-      {% if p == 1 or p == total_pages or (p >= page - 2 and p <= page + 2) %}
-      <li class="page-item {% if p == page %}active{% endif %}">
-        <a class="page-link" href="/superadmin/master-schools?page={{ p }}&search={{ search }}&status_filter={{ status_filter }}&jenjang={{ jenjang }}">{{ p }}</a>
-      </li>
-      {% elif p == page - 3 or p == page + 3 %}
-      <li class="page-item disabled"><span class="page-link">...</span></li>
-      {% endif %}
-      {% endfor %}
-      <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
-        <a class="page-link" href="/superadmin/master-schools?page={{ page + 1 }}&search={{ search }}&status_filter={{ status_filter }}&jenjang={{ jenjang }}">&raquo;</a>
-      </li>
-    </ul>
+  <!-- Paginasi SPA 10 Data / Halaman -->
+  <div id="spaPaginationWrap" class="{% if total_pages <= 1 %}hidden{% endif %} px-5 py-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+    <span id="spaPaginationLabel" class="text-xs text-slate-500">Halaman <strong>{{ page }}</strong> dari <strong>{{ total_pages }}</strong></span>
+    <ul id="spaPaginationList" class="pagination"></ul>
   </div>
-  {% endif %}
 </div>
 
 <!-- ========================================================= -->
-<!-- MODAL 1: CRAWL LANGSUNG KEMENDIKDASMEN RI (DRAG + MAX)    -->
+<!-- MODAL 1: CRAWL KEMENDIKDASMEN REAL-TIME PROGRESS (SPA)    -->
 <!-- ========================================================= -->
 <div id="modalSyncApi" class="app-modal">
   <div class="app-modal-dialog modal-lg">
@@ -277,92 +232,112 @@
       <div class="app-modal-header">
         <h3 class="app-modal-title"><i class="fa-solid fa-cloud-arrow-down text-brand-600"></i> Crawl Data Resmi Kemendikdasmen RI</h3>
       </div>
-      <form method="post" action="/superadmin/master-schools/sync">
+      <form id="crawlStreamForm" onsubmit="submitCrawlStream(event)">
         <div class="app-modal-body space-y-4">
           <div class="p-3.5 rounded-xl bg-brand-50 border border-brand-200/70 text-xs text-brand-800">
             <i class="fa-solid fa-shield-halved mr-1"></i>
             Sumber resmi langsung: <strong>referensi.data.kemendikdasmen.go.id/satpen/dikdas/000000/0</strong>.
-            Data diambil real-time beserta Provinsi, Kabupaten/Kota, Kecamatan, Desa/Kelurahan, dan disimpan ke JSON lokal.
+            Progress pengambilan data ditampilkan secara <strong>real-time</strong> tanpa reload halaman.
           </div>
 
-          <div>
-            <label class="form-label">Mode Pengambilan Data <span class="text-brand-600">*</span></label>
-            <select id="crawlModeSelect" name="mode" onchange="toggleCrawlMode()" class="pp-input">
-              <option value="region" selected>1. Crawl Per Wilayah &amp; Jenjang (Provinsi &rarr; Kabupaten/Kota &rarr; Kecamatan)</option>
-              <option value="npsn">2. Crawl Detail Lengkap Berdasarkan NPSN Resmi</option>
-            </select>
-          </div>
-
-          <!-- Panel Mode 1: Wilayah + Jenjang -->
-          <div id="crawlRegionPanel" class="space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="form-label">Pilih Jenjang Dikdas <span class="text-brand-600">*</span></label>
-                <select name="bentuk" class="pp-input">
-                  <option value="SMP" selected>SMP (Sekolah Menengah Pertama)</option>
-                  <option value="MTs">MTs (Madrasah Tsanawiyah)</option>
-                  <option value="SD">SD (Sekolah Dasar)</option>
-                  <option value="MI">MI (Madrasah Ibtidaiyah)</option>
-                  <option value="ALL">Semua Jenjang Dikdas (SD, MI, SMP, MTs)</option>
-                </select>
-              </div>
-              <div>
-                <label class="form-label">Filter Status Sekolah</label>
-                <select name="status_filter" class="pp-input">
-                  <option value="">Semua (Negeri &amp; Swasta)</option>
-                  <option value="Negeri">Hanya Negeri</option>
-                  <option value="Swasta">Hanya Swasta</option>
-                </select>
-              </div>
-            </div>
-
+          <div id="crawlFormInputs" class="space-y-4">
             <div>
-              <label class="form-label">1. Provinsi <span class="text-brand-600">*</span></label>
-              <select id="selProvinsi" name="kode_prov" onchange="onProvinsiChange()" class="pp-input" required>
-                <option value="">Memuat daftar provinsi dari Kemendikdasmen...</option>
+              <label class="form-label">Mode Pengambilan Data <span class="text-brand-600">*</span></label>
+              <select id="crawlModeSelect" name="mode" onchange="toggleCrawlMode()" class="pp-input">
+                <option value="region" selected>1. Crawl Per Wilayah &amp; Jenjang (Provinsi &rarr; Kabupaten/Kota &rarr; Kecamatan)</option>
+                <option value="npsn">2. Crawl Detail Lengkap Berdasarkan NPSN Resmi</option>
               </select>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div id="crawlRegionPanel" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="form-label">Pilih Jenjang Dikdas <span class="text-brand-600">*</span></label>
+                  <select name="bentuk" class="pp-input">
+                    <option value="SMP" selected>SMP (Sekolah Menengah Pertama)</option>
+                    <option value="MTs">MTs (Madrasah Tsanawiyah)</option>
+                    <option value="SD">SD (Sekolah Dasar)</option>
+                    <option value="MI">MI (Madrasah Ibtidaiyah)</option>
+                    <option value="ALL">Semua Jenjang Dikdas (SD, MI, SMP, MTs)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label">Filter Status Sekolah</label>
+                  <select name="status_filter" class="pp-input">
+                    <option value="">Semua (Negeri &amp; Swasta)</option>
+                    <option value="Negeri">Hanya Negeri</option>
+                    <option value="Swasta">Hanya Swasta</option>
+                  </select>
+                </div>
+              </div>
+
               <div>
-                <label class="form-label">2. Kabupaten / Kota <span class="text-slate-400 font-normal">(Opsional)</span></label>
-                <select id="selKabupaten" name="kode_kab" onchange="onKabupatenChange()" class="pp-input" disabled>
-                  <option value="">Semua Kabupaten/Kota di Provinsi</option>
+                <label class="form-label">1. Provinsi <span class="text-brand-600">*</span></label>
+                <select id="selProvinsi" name="kode_prov" onchange="onProvinsiChange()" class="pp-input" required>
+                  <option value="">Memuat daftar provinsi dari Kemendikdasmen...</option>
                 </select>
               </div>
-              <div>
-                <label class="form-label">3. Kecamatan <span class="text-slate-400 font-normal">(Opsional)</span></label>
-                <select id="selKecamatan" name="kode_kec" class="pp-input" disabled>
-                  <option value="">Semua Kecamatan di Kab/Kota</option>
-                </select>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="form-label">2. Kabupaten / Kota <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                  <select id="selKabupaten" name="kode_kab" onchange="onKabupatenChange()" class="pp-input" disabled>
+                    <option value="">Semua Kabupaten/Kota di Provinsi</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label">3. Kecamatan <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                  <select id="selKecamatan" name="kode_kec" class="pp-input" disabled>
+                    <option value="">Semua Kecamatan di Kab/Kota</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3">
+                <input type="checkbox" id="chkIncludeDetails" name="include_details" value="1" checked class="mt-0.5 w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                <label for="chkIncludeDetails" class="text-xs text-slate-700 cursor-pointer leading-relaxed">
+                  <strong class="text-slate-900">Sekaligus crawl detail lengkap setiap sekolah</strong><br>
+                  Otomatis mengambil <strong>Akreditasi, Telepon, Email, Website, dan Koordinat GPS (Lintang/Bujur)</strong> secara paralel.
+                </label>
               </div>
             </div>
 
-            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3">
-              <input type="checkbox" id="chkIncludeDetails" name="include_details" value="1" checked class="mt-0.5 w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
-              <label for="chkIncludeDetails" class="text-xs text-slate-700 cursor-pointer leading-relaxed">
-                <strong class="text-slate-900">Sekaligus crawl detail lengkap setiap sekolah</strong><br>
-                Otomatis mengambil <strong>Akreditasi, Telepon, Email, Website, dan Koordinat GPS (Lintang/Bujur)</strong> secara paralel tanpa perlu klik satu per satu.
-              </label>
+            <div id="crawlNpsnPanel" class="hidden space-y-2">
+              <label class="form-label">Masukkan NPSN Sekolah <span class="text-brand-600">*</span></label>
+              <input type="text" id="crawlNpsnInput" name="npsn" placeholder="Contoh: 10804852" class="pp-input">
+              <p class="text-xs text-slate-400">Mengambil detail resmi lengkap dari <code class="text-[11px]">/satpen/detail/{npsn}</code> termasuk Akreditasi, Email, Telepon, Website, dan GPS.</p>
             </div>
-
-            <p class="text-xs text-slate-400">
-              <i class="fa-solid fa-circle-info mr-1"></i>
-              Tip: Pilih <strong>Prov. Lampung</strong> lalu kosongkan Kab/Kota untuk tarik 1 provinsi penuh, atau pilih <strong>Kab. Pringsewu</strong> untuk tarik seluruh SMP se-Kabupaten Pringsewu.
-            </p>
           </div>
 
-          <!-- Panel Mode 2: NPSN -->
-          <div id="crawlNpsnPanel" class="hidden space-y-2">
-            <label class="form-label">Masukkan NPSN Sekolah <span class="text-brand-600">*</span></label>
-            <input type="text" id="crawlNpsnInput" name="npsn" placeholder="Contoh: 10804852" class="pp-input">
-            <p class="text-xs text-slate-400">Mengambil detail resmi lengkap dari <code class="text-[11px]">/satpen/detail/{npsn}</code> termasuk Akreditasi, Email, Telepon, Website, dan Koordinat Lintang/Bujur.</p>
+          <!-- PANEL PROGRESS REAL-TIME (MUNCUL SAAT CRAWL BERJALAN) -->
+          <div id="crawlProgressPanel" class="hidden rounded-2xl bg-slate-50 border border-brand-200 p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-brand-600 animate-ping"></span>
+                <span id="cpStageBadge" class="text-xs font-bold uppercase tracking-wider text-brand-700">Memulai Crawl...</span>
+              </div>
+              <span id="cpPercent" class="text-sm font-extrabold text-brand-600 font-mono">0%</span>
+            </div>
+
+            <!-- Progress Bar Halus -->
+            <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
+              <div id="cpBar" class="h-full bg-gradient-to-r from-brand-500 to-brand-600 rounded-full transition-all duration-300 ease-out" style="width: 0%"></div>
+            </div>
+
+            <!-- Status Item yang Sedang Diproses -->
+            <div class="flex items-center gap-2 text-xs text-slate-700 bg-white border border-slate-200 rounded-xl px-3 py-2">
+              <i class="fa-solid fa-circle-notch fa-spin text-brand-600"></i>
+              <span id="cpCurrentMessage" class="truncate font-medium">Menghubungkan ke server Kemendikdasmen...</span>
+            </div>
+
+            <!-- Log Aktivitas Real-Time -->
+            <div id="cpLogFeed" class="bg-white border border-slate-200 rounded-xl p-2.5 max-h-36 overflow-y-auto space-y-1 text-[11px] font-mono text-slate-600"></div>
           </div>
         </div>
 
         <div class="app-modal-footer">
-          <button type="button" data-modal-close="true" class="btn btn-secondary">Batal</button>
-          <button type="submit" data-loading-text="Sedang crawl Kemendikdasmen..." class="btn btn-primary">
+          <button type="button" id="btnCrawlCancel" data-modal-close="true" class="btn btn-secondary">Tutup</button>
+          <button type="submit" id="btnCrawlStart" data-no-loading="true" class="btn btn-primary">
             <i class="fa-solid fa-cloud-arrow-down"></i> Mulai Crawl Data
           </button>
         </div>
@@ -372,7 +347,7 @@
 </div>
 
 <!-- ========================================================= -->
-<!-- MODAL 2: TAMBAH / EDIT DATA POKOK SEKOLAH (DRAG + MAX)    -->
+<!-- MODAL 2: TAMBAH / EDIT DATA POKOK SEKOLAH (SPA)           -->
 <!-- ========================================================= -->
 <div id="modalFormSchool" class="app-modal">
   <div class="app-modal-dialog modal-lg">
@@ -380,7 +355,7 @@
       <div class="app-modal-header">
         <h3 id="formSchoolTitle" class="app-modal-title"><i class="fa-solid fa-school text-brand-600"></i> Tambah Data Pokok Sekolah</h3>
       </div>
-      <form method="post" action="/superadmin/master-schools/save">
+      <form id="spaSaveSchoolForm" onsubmit="submitSaveSchoolSPA(event)">
         <input type="hidden" id="fRecordId" name="record_id" value="">
         <div class="app-modal-body grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -441,7 +416,7 @@
         </div>
         <div class="app-modal-footer">
           <button type="button" data-modal-close="true" class="btn btn-secondary">Batal</button>
-          <button type="submit" data-loading-text="Menyimpan data..." class="btn btn-primary">
+          <button type="submit" id="btnSaveSchool" data-no-loading="true" class="btn btn-primary">
             <i class="fa-solid fa-floppy-disk"></i> Simpan Data
           </button>
         </div>
@@ -485,8 +460,363 @@
 {% block extra_js %}
 <script>
   let provincesLoaded = false;
+  let currentSpaPage = {{ page }};
+  let searchDebounceTimer = null;
 
+  function escHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  // =========================================================
+  // 1. SPA DATA LOADER (TABEL, STATISTIK, PAGINASI TANPA RELOAD)
+  // =========================================================
+  function debouncedSpaSearch() {
+    clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = setTimeout(() => loadSchoolsSPA(1), 300);
+  }
+
+  function resetSpaFilter() {
+    document.getElementById("filterSearch").value = "";
+    document.getElementById("filterJenjang").value = "";
+    document.getElementById("filterStatus").value = "";
+    loadSchoolsSPA(1);
+  }
+
+  async function loadSchoolsSPA(page) {
+    currentSpaPage = page || 1;
+    const search = document.getElementById("filterSearch").value.trim();
+    const jenjang = document.getElementById("filterJenjang").value;
+    const statusFilter = document.getElementById("filterStatus").value;
+    const loader = document.getElementById("spaTableLoader");
+    loader.classList.remove("hidden");
+
+    const params = new URLSearchParams({
+      page: String(currentSpaPage),
+      search: search,
+      jenjang: jenjang,
+      status_filter: statusFilter,
+    });
+
+    // Update URL browser & link Export Excel secara sinkron
+    const cleanUrl = "/superadmin/master-schools?" + params.toString();
+    window.history.replaceState({}, "", cleanUrl);
+    document.getElementById("btnExportExcel").href = "/superadmin/master-schools/export-excel?" + params.toString();
+
+    try {
+      const res = await fetch("/superadmin/master-schools/data?" + params.toString());
+      const data = await res.json();
+      if (!data.ok) return;
+
+      // Update Kartu Statistik
+      const st = data.stats;
+      document.getElementById("statTotalActive").textContent = st.total_active;
+      document.getElementById("statTotalNegeri").textContent = st.total_negeri;
+      document.getElementById("statTotalSwasta").textContent = st.total_swasta;
+      document.getElementById("statProvincesCovered").textContent = st.provinces_covered + " provinsi terdata";
+      document.getElementById("statFileSize").textContent = st.file_size_kb + " KB";
+      document.getElementById("statLastSynced").textContent =
+        "Crawl: " + (st.last_synced_at && st.last_synced_at !== "-" ? st.last_synced_at.slice(0, 16).replace("T", " ") : "Belum ada");
+
+      // Update Summary & Tabel
+      document.getElementById("spaTableSummary").innerHTML =
+        "Menampilkan <strong>" + data.schools.length + "</strong> dari <strong>" + data.total_count + "</strong> sekolah cocok";
+      document.getElementById("spaPageSummary").textContent =
+        "Halaman " + data.page + " / " + data.total_pages + " (10 data per halaman)";
+
+      const tbody = document.getElementById("spaSchoolsTbody");
+      if (!data.schools.length) {
+        tbody.innerHTML =
+          '<tr><td colspan="6" class="text-center py-12 text-slate-400">' +
+          '<i class="fa-solid fa-cloud-arrow-down text-3xl text-brand-300 mb-3 block"></i>' +
+          '<div class="font-semibold text-slate-600">Tidak ada data sekolah yang cocok</div>' +
+          '<p class="text-xs text-slate-400 mt-1">Ubah filter pencarian atau klik <strong>Crawl Kemendikdasmen</strong> untuk menarik data resmi.</p>' +
+          "</td></tr>";
+      } else {
+        tbody.innerHTML = data.schools
+          .map((s, idx) => {
+            const rowNo = (data.page - 1) * 10 + idx + 1;
+            const stLower = (s.status_satuan_pendidikan || "").toLowerCase();
+            let badgeHtml = '<span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">' + escHtml(s.status_satuan_pendidikan || "-") + "</span>";
+            if (stLower === "negeri") {
+              badgeHtml = '<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">Negeri</span>';
+            } else if (stLower === "swasta") {
+              badgeHtml = '<span class="px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 text-xs font-semibold">Swasta</span>';
+            }
+            const wilayah = [s.nama_desa, s.nama_kecamatan, s.nama_kabupaten, s.nama_provinsi].filter(Boolean).join(", ") || "-";
+            const akrHtml = s.akreditasi ? ' &bull; <span class="font-semibold text-emerald-700">Akreditasi ' + escHtml(s.akreditasi) + "</span>" : "";
+            const attrs =
+              ' data-id="' + escHtml(s.id) + '"' +
+              ' data-npsn="' + escHtml(s.npsn) + '"' +
+              ' data-nama="' + escHtml(s.nama) + '"' +
+              ' data-bentuk="' + escHtml(s.bentuk_pendidikan) + '"' +
+              ' data-status="' + escHtml(s.status_satuan_pendidikan) + '"' +
+              ' data-akreditasi="' + escHtml(s.akreditasi) + '"' +
+              ' data-alamat="' + escHtml(s.alamat_jalan) + '"' +
+              ' data-desa="' + escHtml(s.nama_desa) + '"' +
+              ' data-kecamatan="' + escHtml(s.nama_kecamatan) + '"' +
+              ' data-kabupaten="' + escHtml(s.nama_kabupaten) + '"' +
+              ' data-provinsi="' + escHtml(s.nama_provinsi) + '"' +
+              ' data-telp="' + escHtml(s.nomor_telepon) + '"' +
+              ' data-email="' + escHtml(s.email) + '"' +
+              ' data-website="' + escHtml(s.website) + '"' +
+              ' data-lintang="' + escHtml(s.lintang ?? "") + '"' +
+              ' data-bujur="' + escHtml(s.bujur ?? "") + '"' +
+              ' data-source="' + escHtml(s.source_url || "") + '"';
+
+            return (
+              "<tr>" +
+              '<td class="text-center text-slate-400 font-semibold">' + rowNo + "</td>" +
+              '<td><span class="font-mono font-bold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg text-xs border border-brand-200/60">' + escHtml(s.npsn) + "</span></td>" +
+              '<td><div class="font-bold text-slate-900">' + escHtml(s.nama) + '</div><div class="text-xs text-slate-500">' + escHtml(s.bentuk_pendidikan || "SMP") + akrHtml + "</div></td>" +
+              "<td>" + badgeHtml + "</td>" +
+              '<td class="text-xs text-slate-600"><div class="truncate max-w-xs" title="' + escHtml(s.alamat_jalan) + '">' + escHtml(s.alamat_jalan || "-") + '</div><div class="text-slate-400 mt-0.5">' + escHtml(wilayah) + "</div></td>" +
+              '<td class="text-center whitespace-nowrap"><div class="inline-flex items-center gap-1">' +
+              '<button type="button" title="Lihat Detail" onclick="openDetailModal(this)"' + attrs + ' class="w-8 h-8 rounded-lg border border-slate-200 hover:border-brand-300 hover:bg-brand-50 text-slate-600 hover:text-brand-600 inline-flex items-center justify-center transition"><i class="fa-solid fa-eye text-xs"></i></button>' +
+              '<button type="button" title="Crawl Detail Lengkap" onclick="enrichRowSPA(\'' + escHtml(s.npsn) + '\', this)" class="w-8 h-8 rounded-lg border border-slate-200 hover:border-sky-300 hover:bg-sky-50 text-sky-600 inline-flex items-center justify-center transition"><i class="fa-solid fa-arrows-rotate text-xs"></i></button>' +
+              '<button type="button" title="Edit Data" onclick="openEditModal(this)"' + attrs + ' class="w-8 h-8 rounded-lg border border-slate-200 hover:border-amber-300 hover:bg-amber-50 text-amber-600 inline-flex items-center justify-center transition"><i class="fa-solid fa-pen-to-square text-xs"></i></button>' +
+              '<button type="button" title="Hapus (Soft Delete)" onclick="deleteRowSPA(\'' + escHtml(s.id) + '\', \'' + escHtml(s.nama) + " (NPSN: " + escHtml(s.npsn) + ')\')" class="w-8 h-8 rounded-lg border border-slate-200 hover:border-rose-300 hover:bg-rose-50 text-rose-600 inline-flex items-center justify-center transition"><i class="fa-solid fa-trash-can text-xs"></i></button>' +
+              "</div></td>" +
+              "</tr>"
+            );
+          })
+          .join("");
+      }
+
+      renderPaginationSPA(data.page, data.total_pages);
+    } finally {
+      loader.classList.add("hidden");
+    }
+  }
+
+  function renderPaginationSPA(page, totalPages) {
+    const wrap = document.getElementById("spaPaginationWrap");
+    const label = document.getElementById("spaPaginationLabel");
+    const list = document.getElementById("spaPaginationList");
+    if (totalPages <= 1) {
+      wrap.classList.add("hidden");
+      return;
+    }
+    wrap.classList.remove("hidden");
+    label.innerHTML = "Halaman <strong>" + page + "</strong> dari <strong>" + totalPages + "</strong>";
+
+    let html =
+      '<li class="page-item ' + (page <= 1 ? "disabled" : "") + '"><a href="#" class="page-link" onclick="event.preventDefault(); loadSchoolsSPA(' + (page - 1) + ');">&laquo;</a></li>';
+    for (let p = 1; p <= totalPages; p++) {
+      if (p === 1 || p === totalPages || (p >= page - 2 && p <= page + 2)) {
+        html += '<li class="page-item ' + (p === page ? "active" : "") + '"><a href="#" class="page-link" onclick="event.preventDefault(); loadSchoolsSPA(' + p + ');">' + p + "</a></li>";
+      } else if (p === page - 3 || p === page + 3) {
+        html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+      }
+    }
+    html +=
+      '<li class="page-item ' + (page >= totalPages ? "disabled" : "") + '"><a href="#" class="page-link" onclick="event.preventDefault(); loadSchoolsSPA(' + (page + 1) + ');">&raquo;</a></li>';
+    list.innerHTML = html;
+  }
+
+  // =========================================================
+  // 2. REAL-TIME CRAWL STREAMING (NDJSON PROGRESS BAR)
+  // =========================================================
+  function appendCrawlLog(text, iconClass) {
+    const feed = document.getElementById("cpLogFeed");
+    const now = new Date().toLocaleTimeString("id-ID", { hour12: false });
+    const line = document.createElement("div");
+    line.className = "flex items-start gap-1.5";
+    line.innerHTML =
+      '<span class="text-slate-400 shrink-0">[' + now + ']</span>' +
+      '<i class="' + (iconClass || "fa-solid fa-check text-emerald-500") + ' mt-0.5 shrink-0"></i>' +
+      '<span class="truncate">' + escHtml(text) + "</span>";
+    feed.prepend(line);
+    while (feed.children.length > 30) {
+      feed.removeChild(feed.lastChild);
+    }
+  }
+
+  async function submitCrawlStream(e) {
+    e.preventDefault();
+    const form = e.target;
+    const btnStart = document.getElementById("btnCrawlStart");
+    const btnCancel = document.getElementById("btnCrawlCancel");
+    const progressPanel = document.getElementById("crawlProgressPanel");
+    const cpBar = document.getElementById("cpBar");
+    const cpPercent = document.getElementById("cpPercent");
+    const cpStageBadge = document.getElementById("cpStageBadge");
+    const cpCurrentMessage = document.getElementById("cpCurrentMessage");
+    const cpLogFeed = document.getElementById("cpLogFeed");
+
+    // Reset & tampilkan panel progress real-time
+    progressPanel.classList.remove("hidden");
+    cpLogFeed.innerHTML = "";
+    cpBar.style.width = "3%";
+    cpPercent.textContent = "3%";
+    cpStageBadge.textContent = "Menghubungkan...";
+    cpCurrentMessage.textContent = "Menghubungi referensi.data.kemendikdasmen.go.id...";
+    btnStart.disabled = true;
+    btnCancel.disabled = true;
+    btnStart.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i> Sedang Crawl...';
+
+    const stageLabels = {
+      regions: "Tahap 1/3 — Memetakan Wilayah",
+      districts: "Tahap 1/3 — Crawl Daftar Sekolah",
+      details: "Tahap 2/3 — Crawl Detail, Akreditasi & GPS",
+      saving: "Tahap 3/3 — Menyimpan ke JSON Lokal",
+      done: "Selesai",
+    };
+
+    try {
+      const formData = new FormData(form);
+      if (!document.getElementById("chkIncludeDetails").checked) {
+        formData.set("include_details", "0");
+      }
+
+      const resp = await fetch("/superadmin/master-schools/sync-stream", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!resp.ok || !resp.body) {
+        throw new Error("Server menolak permintaan crawl (HTTP " + resp.status + ")");
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+      let finalEvent = null;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const rawLine of lines) {
+          if (!rawLine.trim()) continue;
+          let ev;
+          try {
+            ev = JSON.parse(rawLine);
+          } catch (err) {
+            continue;
+          }
+
+          const pct = Math.min(Math.max(Number(ev.percent || 0), 0), 100);
+          cpBar.style.width = pct + "%";
+          cpPercent.textContent = pct + "%";
+          cpStageBadge.textContent = stageLabels[ev.stage] || "Memproses...";
+          if (ev.message) {
+            cpCurrentMessage.textContent = ev.message;
+            appendCrawlLog(ev.message, ev.stage === "done" && !ev.ok ? "fa-solid fa-xmark text-rose-600" : "fa-solid fa-check text-emerald-500");
+          }
+
+          if (ev.stage === "done") {
+            finalEvent = ev;
+          }
+        }
+      }
+
+      if (finalEvent) {
+        window.AppToast.show(finalEvent.message, finalEvent.ok ? "success" : "error");
+        if (finalEvent.ok) {
+          if (finalEvent.redirect_kw) {
+            document.getElementById("filterSearch").value = finalEvent.redirect_kw;
+          }
+          if (finalEvent.jenjang !== undefined) {
+            document.getElementById("filterJenjang").value = finalEvent.jenjang;
+          }
+          await loadSchoolsSPA(1);
+          setTimeout(() => {
+            window.AppModal.close("#modalSyncApi");
+          }, 700);
+        }
+      }
+    } catch (err) {
+      window.AppToast.show("Terjadi kendala crawl: " + err.message, "error");
+      appendCrawlLog("Error: " + err.message, "fa-solid fa-triangle-exclamation text-rose-600");
+    } finally {
+      btnStart.disabled = false;
+      btnCancel.disabled = false;
+      btnStart.innerHTML = '<i class="fa-solid fa-cloud-arrow-down"></i> Mulai Crawl Data';
+    }
+  }
+
+  // =========================================================
+  // 3. AKSI SPA LAINNYA (SIMPAN, ENRICH 1 BARIS, SOFT DELETE)
+  // =========================================================
+  async function submitSaveSchoolSPA(e) {
+    e.preventDefault();
+    const btn = document.getElementById("btnSaveSchool");
+    window.AppLoading.start(btn, "Menyimpan...");
+    try {
+      const resp = await fetch("/superadmin/master-schools/save", {
+        method: "POST",
+        headers: { "X-Requested-With": "fetch" },
+        body: new FormData(e.target),
+      });
+      const data = await resp.json();
+      window.AppToast.show(data.message, data.ok ? "success" : "error");
+      if (data.ok) {
+        window.AppModal.close("#modalFormSchool");
+        await loadSchoolsSPA(currentSpaPage);
+      }
+    } catch (err) {
+      window.AppToast.show("Gagal menyimpan data.", "error");
+    } finally {
+      window.AppLoading.stop(btn);
+    }
+  }
+
+  async function enrichRowSPA(npsn, btn) {
+    const icon = btn.querySelector("i");
+    btn.disabled = true;
+    icon.classList.add("fa-spin");
+    try {
+      const resp = await fetch("/superadmin/master-schools/enrich/" + encodeURIComponent(npsn), {
+        method: "POST",
+        headers: { "X-Requested-With": "fetch" },
+      });
+      const data = await resp.json();
+      window.AppToast.show(data.message, data.ok ? "success" : "error");
+      await loadSchoolsSPA(currentSpaPage);
+    } catch (err) {
+      window.AppToast.show("Gagal mengambil detail NPSN " + npsn, "error");
+    } finally {
+      btn.disabled = false;
+      icon.classList.remove("fa-spin");
+    }
+  }
+
+  function deleteRowSPA(recordId, label) {
+    window.AppSwal.confirmAction({
+      title: "Konfirmasi Penghapusan",
+      text: "Apakah Anda yakin ingin mengarsipkan (Soft Delete) " + label + "?",
+      icon: "warning",
+      confirmText: '<i class="fa-solid fa-trash-can mr-1.5"></i> Ya, Hapus Data',
+      cancelText: "Batal",
+      onConfirm: async function () {
+        try {
+          const resp = await fetch("/superadmin/master-schools/" + encodeURIComponent(recordId) + "/delete", {
+            method: "POST",
+            headers: { "X-Requested-With": "fetch" },
+          });
+          const data = await resp.json();
+          window.AppToast.show(data.message, data.ok ? "success" : "error");
+          await loadSchoolsSPA(currentSpaPage);
+        } catch (err) {
+          window.AppToast.show("Gagal menghapus data.", "error");
+        }
+      },
+    });
+  }
+
+  // =========================================================
+  // 4. MODAL HELPERS & DROPDOWN WILAYAH BERTINGKAT
+  // =========================================================
   async function openCrawlModal() {
+    document.getElementById("crawlProgressPanel").classList.add("hidden");
     window.AppModal.open("#modalSyncApi");
     if (!provincesLoaded) {
       await loadProvinces();
@@ -602,20 +932,11 @@
 
   function openCreateModal() {
     document.getElementById("formSchoolTitle").innerHTML = '<i class="fa-solid fa-plus text-brand-600"></i> Tambah Data Pokok Sekolah';
-    document.getElementById("fRecordId").value = "";
-    document.getElementById("fNpsn").value = "";
-    document.getElementById("fNama").value = "";
+    ["fRecordId","fNpsn","fNama","fAkreditasi","fTelp","fEmail","fWebsite","fAlamat","fDesa","fKecamatan","fKabupaten","fProvinsi"].forEach((id) => {
+      document.getElementById(id).value = "";
+    });
     document.getElementById("fBentuk").value = "SMP";
     document.getElementById("fStatus").value = "Negeri";
-    document.getElementById("fAkreditasi").value = "";
-    document.getElementById("fTelp").value = "";
-    document.getElementById("fEmail").value = "";
-    document.getElementById("fWebsite").value = "";
-    document.getElementById("fAlamat").value = "";
-    document.getElementById("fDesa").value = "";
-    document.getElementById("fKecamatan").value = "";
-    document.getElementById("fKabupaten").value = "";
-    document.getElementById("fProvinsi").value = "";
     window.AppModal.open("#modalFormSchool");
   }
 
@@ -650,9 +971,13 @@
     document.getElementById("dEmail").textContent = btn.dataset.email || "-";
     document.getElementById("dWebsite").textContent = btn.dataset.website || "-";
     document.getElementById("dGps").textContent = (btn.dataset.lintang && btn.dataset.bujur) ? (btn.dataset.lintang + ", " + btn.dataset.bujur) : "Belum tersedia (klik tombol Sync di baris)";
-    const srcLink = document.getElementById("dSourceLink");
-    srcLink.href = btn.dataset.source || ("https://referensi.data.kemendikdasmen.go.id/satpen/detail/" + (btn.dataset.npsn || ""));
+    document.getElementById("dSourceLink").href = btn.dataset.source || ("https://referensi.data.kemendikdasmen.go.id/satpen/detail/" + (btn.dataset.npsn || ""));
     window.AppModal.open("#modalDetailSchool");
   }
+
+  // Render paginasi SPA saat halaman pertama kali dimuat
+  document.addEventListener("DOMContentLoaded", function () {
+    renderPaginationSPA({{ page }}, {{ total_pages }});
+  });
 </script>
 {% endblock %}

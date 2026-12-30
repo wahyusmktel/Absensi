@@ -431,3 +431,119 @@ class MasterSchoolService:
             added,
             redirect_kw,
         )
+
+    @classmethod
+    async def crawl_stream(
+        cls,
+        *,
+        mode: str = "region",
+        kode_prov: str = "",
+        kode_kab: str = "",
+        kode_kec: str = "",
+        bentuk: str = "SMP",
+        status_filter: str = "",
+        npsn: str = "",
+        include_details: bool = True,
+        actor_id: Optional[UUID] = None,
+    ):
+        """
+        Async generator yang mengalirkan JSON progress real-time selama crawl Kemendikdasmen RI,
+        lalu menyimpan hasil ke app/data/sekolah_indonesia.json dan mengirim event 'done'.
+        """
+        if mode == "npsn":
+            yield {"stage": "details", "percent": 30, "message": f"Mengambil detail resmi NPSN {npsn} dari Kemendikdasmen..."}
+            ok, msg, item = await cls.lookup_by_npsn(npsn, fetch_remote_if_missing=True, actor_id=actor_id)
+            yield {
+                "stage": "done",
+                "percent": 100,
+                "ok": ok,
+                "added": 1 if ok else 0,
+                "updated": 0,
+                "enriched": 1 if ok else 0,
+                "redirect_kw": item.get("npsn", "") if item else "",
+                "message": msg,
+            }
+            return
+
+        if not kode_prov or not kode_prov.strip():
+            yield {"stage": "done", "percent": 100, "ok": False, "message": "Silakan pilih Provinsi terlebih dahulu."}
+            return
+
+        crawled = []
+        scope_label = ""
+        enriched_count = 0
+
+        try:
+            async for ev in KemendikdasmenCrawler.crawl_region_stream(
+                kode_prov=kode_prov.strip(),
+                kode_kab=kode_kab.strip() if kode_kab else None,
+                kode_kec=kode_kec.strip() if kode_kec else None,
+                bentuk=bentuk or "SMP",
+                status_filter=status_filter or "",
+                include_details=include_details,
+            ):
+                if ev.get("stage") == "collected":
+                    crawled = ev.get("schools", [])
+                    scope_label = ev.get("scope_label", "")
+                    enriched_count = ev.get("enriched_count", 0)
+                else:
+                    yield ev
+        except Exception as exc:
+            yield {"stage": "done", "percent": 100, "ok": False, "message": f"Gagal crawl Kemendikdasmen: {exc}"}
+            return
+
+        yield {
+            "stage": "saving",
+            "percent": 97,
+            "message": f"Menyimpan {len(crawled)} data sekolah ke JSON lokal...",
+        }
+
+        data = cls._load()
+        schools = data.setdefault("schools", [])
+        existing_map: Dict[str, dict] = {
+            str(s["npsn"]): s for s in schools if s.get("npsn") and not s.get("deleted_at")
+        }
+        now_iso = datetime.now(timezone.utc).isoformat()
+        added = 0
+        updated = 0
+
+        for raw in crawled:
+            npsn_val = str(raw.get("npsn") or "").strip()
+            if not npsn_val:
+                continue
+            normalized = cls._normalize_crawled(raw, now_iso, actor_id=actor_id)
+            if npsn_val not in existing_map:
+                schools.insert(0, normalized)
+                existing_map[npsn_val] = normalized
+                added += 1
+            else:
+                ex = existing_map[npsn_val]
+                for key in (
+                    "nama", "bentuk_pendidikan", "status_satuan_pendidikan",
+                    "alamat_jalan", "nama_desa", "nama_kecamatan", "nama_kabupaten", "nama_provinsi",
+                    "kode_kecamatan", "kode_kabupaten", "kode_provinsi", "source_url",
+                    "akreditasi", "nomor_telepon", "email", "website", "lintang", "bujur",
+                ):
+                    if normalized.get(key) not in (None, ""):
+                        ex[key] = normalized[key]
+                ex["updated_at"] = now_iso
+                ex["updated_by"] = str(actor_id) if actor_id else ex.get("updated_by")
+                updated += 1
+
+        data.setdefault("meta", {})["last_synced_at"] = now_iso
+        cls._save(data)
+
+        jenjang_label = "Semua Dikdas" if (bentuk or "").upper() in ("", "ALL") else bentuk.upper()
+        redirect_kw = scope_label.split(",")[0].replace("Kec. ", "").replace("Kab. ", "").replace("Kota ", "").replace("Prov. ", "").strip()
+        detail_note = f", {enriched_count} detail lengkap (Akreditasi, Kontak & GPS)" if include_details else ""
+        yield {
+            "stage": "done",
+            "percent": 100,
+            "ok": True,
+            "added": added,
+            "updated": updated,
+            "enriched": enriched_count,
+            "redirect_kw": redirect_kw,
+            "jenjang": "" if (bentuk or "").upper() in ("", "ALL") else bentuk.upper(),
+            "message": f"Crawl selesai! Wilayah {scope_label} ({jenjang_label}): {added} baru, {updated} diperbarui{detail_note}.",
+        }

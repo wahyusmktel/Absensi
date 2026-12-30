@@ -2121,6 +2121,116 @@ async def superadmin_master_schools_page(
     )
 
 
+@router.get("/superadmin/master-schools/data")
+async def superadmin_master_schools_data(
+    request: Request,
+    page: int = 1,
+    search: Optional[str] = None,
+    status_filter: Optional[str] = None,
+    jenjang: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Endpoint SPA JSON untuk memuat ulang tabel, paginasi 10/halaman, pencarian,
+    dan statistik kartu secara instan tanpa reload halaman penuh.
+    """
+    user, _ = await _get_auth_context(request, db)
+    if not user or user.role != UserRole.SUPERADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses ditolak.")
+
+    items, total_count, total_pages = MasterSchoolService.list_paginated(
+        page=max(page, 1),
+        per_page=10,
+        search=search,
+        status_filter=status_filter,
+        jenjang=jenjang,
+    )
+    stats = MasterSchoolService.get_stats()
+    return JSONResponse(
+        {
+            "ok": True,
+            "stats": stats,
+            "schools": items,
+            "page": min(max(page, 1), total_pages),
+            "total_count": total_count,
+            "total_pages": total_pages,
+        }
+    )
+
+
+@router.post("/superadmin/master-schools/sync-stream")
+async def superadmin_master_schools_sync_stream(
+    request: Request,
+    mode: str = Form("region"),
+    kode_prov: Optional[str] = Form(""),
+    kode_kab: Optional[str] = Form(""),
+    kode_kec: Optional[str] = Form(""),
+    bentuk: Optional[str] = Form("SMP"),
+    status_filter: Optional[str] = Form(""),
+    npsn: Optional[str] = Form(""),
+    include_details: Optional[str] = Form("0"),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Endpoint Streaming Real-Time (NDJSON) untuk animasi progress crawl Kemendikdasmen RI
+    tanpa reload halaman (SPA). Mengirimkan persentase, kecamatan, dan nama sekolah yang sedang diproses.
+    """
+    import json as _json
+
+    user, _ = await _get_auth_context(request, db)
+    if not user or user.role != UserRole.SUPERADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses ditolak.")
+
+    crawl_details = str(include_details or "0").lower() in ("1", "true", "on", "yes")
+
+    async def _event_generator():
+        final_ev = None
+        async for ev in MasterSchoolService.crawl_stream(
+            mode=mode,
+            kode_prov=kode_prov or "",
+            kode_kab=kode_kab or "",
+            kode_kec=kode_kec or "",
+            bentuk=bentuk or "SMP",
+            status_filter=status_filter or "",
+            npsn=npsn or "",
+            include_details=crawl_details,
+            actor_id=user.id,
+        ):
+            if ev.get("stage") == "done":
+                final_ev = ev
+            yield _json.dumps(ev, ensure_ascii=False) + "\n"
+
+        if final_ev is not None:
+            await AuditService.log_event(
+                None,
+                action="CRAWL_KEMENDIKDASMEN_STREAM",
+                resource_type="master_schools_json",
+                user=user,
+                request=request,
+                status_code=200 if final_ev.get("ok") else 400,
+                severity="INFO" if final_ev.get("ok") else "WARNING",
+                details={
+                    "mode": mode,
+                    "kode_prov": kode_prov,
+                    "kode_kab": kode_kab,
+                    "kode_kec": kode_kec,
+                    "bentuk": bentuk,
+                    "include_details": crawl_details,
+                    "added": final_ev.get("added", 0),
+                    "enriched": final_ev.get("enriched", 0),
+                },
+            )
+
+    return StreamingResponse(
+        _event_generator(),
+        media_type="application/x-ndjson",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
 @router.get("/superadmin/master-schools/regions")
 async def superadmin_master_schools_regions(
     request: Request,
@@ -2260,6 +2370,8 @@ async def superadmin_master_schools_save(
         website=website or "",
         actor_id=user.id,
     )
+    if request.headers.get("X-Requested-With") == "fetch":
+        return JSONResponse({"ok": ok, "message": msg})
     response = RedirectResponse(url="/superadmin/master-schools", status_code=status.HTTP_303_SEE_OTHER)
     set_flash_toast(response, msg, "success" if ok else "error")
     return response
@@ -2279,6 +2391,8 @@ async def superadmin_master_schools_delete(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses ditolak.")
 
     ok, msg = MasterSchoolService.soft_delete(record_id, actor_id=user.id)
+    if request.headers.get("X-Requested-With") == "fetch":
+        return JSONResponse({"ok": ok, "message": msg})
     response = RedirectResponse(url="/superadmin/master-schools", status_code=status.HTTP_303_SEE_OTHER)
     set_flash_toast(response, msg, "success" if ok else "error")
     return response
@@ -2291,13 +2405,15 @@ async def superadmin_master_schools_enrich(
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Lengkapi detail 1 sekolah (Provinsi, Kabupaten, Kecamatan, Akreditasi, Kontak, GPS) dari API Dapodik.
+    Lengkapi detail 1 sekolah (Provinsi, Kabupaten, Kecamatan, Akreditasi, Kontak, GPS) dari Kemendikdasmen RI.
     """
     user, _ = await _get_auth_context(request, db)
     if not user or user.role != UserRole.SUPERADMIN:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses ditolak.")
 
     ok, msg, _ = await MasterSchoolService.lookup_by_npsn(npsn, fetch_remote_if_missing=True, actor_id=user.id)
+    if request.headers.get("X-Requested-With") == "fetch":
+        return JSONResponse({"ok": ok, "message": msg})
     response = RedirectResponse(url=f"/superadmin/master-schools?search={npsn}", status_code=status.HTTP_303_SEE_OTHER)
     set_flash_toast(response, msg, "success" if ok else "error")
     return response
