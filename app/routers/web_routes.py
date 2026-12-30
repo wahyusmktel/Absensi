@@ -2162,6 +2162,7 @@ async def superadmin_master_schools_sync(
     bentuk: Optional[str] = Form("SMP"),
     status_filter: Optional[str] = Form(""),
     npsn: Optional[str] = Form(""),
+    include_details: Optional[str] = Form("0"),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -2172,6 +2173,7 @@ async def superadmin_master_schools_sync(
     if not user or user.role != UserRole.SUPERADMIN:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses ditolak.")
 
+    crawl_details = str(include_details or "0").lower() in ("1", "true", "on", "yes")
     ok, msg, count, redirect_kw = await MasterSchoolService.crawl_from_kemendikdasmen(
         mode=mode,
         kode_prov=kode_prov or "",
@@ -2180,6 +2182,7 @@ async def superadmin_master_schools_sync(
         bentuk=bentuk or "SMP",
         status_filter=status_filter or "",
         npsn=npsn or "",
+        include_details=crawl_details,
         actor_id=user.id,
     )
     await AuditService.log_event(

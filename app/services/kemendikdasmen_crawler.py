@@ -268,24 +268,11 @@ class KemendikdasmenCrawler:
 
         return collected, scope_label
 
-    @classmethod
-    async def fetch_school_detail_by_npsn(cls, npsn: str) -> Optional[dict]:
+    @staticmethod
+    def _parse_detail_html(html: str, clean_npsn: str, url: str) -> Optional[dict]:
         """
-        Crawl halaman detail resmi 1 sekolah dari:
-        https://referensi.data.kemendikdasmen.go.id/satpen/detail/{npsn}
+        Mem-parsing halaman HTML detail resmi /satpen/detail/{npsn} menjadi dict terstruktur.
         """
-        clean_npsn = re.sub(r"\D", "", npsn or "")
-        if not clean_npsn:
-            return None
-
-        url = f"{BASE_DOMAIN}/satpen/detail/{clean_npsn}"
-        async with httpx.AsyncClient(headers=HTTP_HEADERS, follow_redirects=True, timeout=25.0) as client:
-            resp = await client.get(url)
-            if resp.status_code != 200:
-                return None
-            html = resp.text
-
-        # Ekstrak pasangan detail-label & detail-value
         pairs = re.findall(
             r'<div[^>]*class="[^"]*detail-label[^"]*"[^>]*>(.*?)</div>\s*<div[^>]*class="[^"]*detail-value[^"]*"[^>]*>(.*?)</div>',
             html,
@@ -295,12 +282,10 @@ class KemendikdasmenCrawler:
         for lbl_html, val_html in pairs:
             lbl = _strip_tags(lbl_html).lower()
             val = _strip_tags(val_html)
-            # Bersihkan panah link eksternal (↗)
             val = re.sub(r"\s*↗.*$", "", val).strip()
             if lbl and lbl not in info:
                 info[lbl] = val
 
-        # Ambil nama sekolah dari detail-label "Nama" (utama) atau fallback dari subtitle "<p>... · NPSN ...</p>"
         nama_sekolah = info.get("nama", "").strip()
         if not nama_sekolah:
             sub_match = re.search(r"<p[^>]*>([^<]+?)\s*[·•]\s*NPSN\s*" + re.escape(clean_npsn), html, re.S | re.I)
@@ -309,7 +294,6 @@ class KemendikdasmenCrawler:
         if not nama_sekolah or "tidak ditemukan" in nama_sekolah.lower():
             return None
 
-        # Parse koordinat Lintang / Bujur
         def _to_float(v: Optional[str]) -> Optional[float]:
             if not v:
                 return None
@@ -351,3 +335,68 @@ class KemendikdasmenCrawler:
             "bujur": _to_float(info.get("bujur")),
             "source_url": url,
         }
+
+    @classmethod
+    async def fetch_school_detail_by_npsn(cls, npsn: str) -> Optional[dict]:
+        """
+        Crawl halaman detail resmi 1 sekolah dari:
+        https://referensi.data.kemendikdasmen.go.id/satpen/detail/{npsn}
+        """
+        clean_npsn = re.sub(r"\D", "", npsn or "")
+        if not clean_npsn:
+            return None
+
+        url = f"{BASE_DOMAIN}/satpen/detail/{clean_npsn}"
+        async with httpx.AsyncClient(headers=HTTP_HEADERS, follow_redirects=True, timeout=25.0) as client:
+            resp = await client.get(url)
+            if resp.status_code != 200:
+                return None
+            return cls._parse_detail_html(resp.text, clean_npsn, url)
+
+    @classmethod
+    async def enrich_schools_details(
+        cls,
+        schools: List[dict],
+        concurrency: int = 15,
+    ) -> Tuple[List[dict], int]:
+        """
+        Melengkapi detail lengkap (Akreditasi, Telepon, Email, Website, Lintang, Bujur)
+        untuk sekumpulan sekolah secara paralel menggunakan koneksi HTTP pooled.
+        Mengembalikan: (daftar_sekolah_terperbarui, jumlah_detail_berhasil)
+        """
+        if not schools:
+            return schools, 0
+
+        sem = asyncio.Semaphore(concurrency)
+        limits = httpx.Limits(max_connections=concurrency + 5, max_keepalive_connections=concurrency)
+        enriched_count = 0
+
+        async with httpx.AsyncClient(headers=HTTP_HEADERS, follow_redirects=True, timeout=25.0, limits=limits) as client:
+            async def _fetch_one(item: dict) -> bool:
+                clean_npsn = re.sub(r"\D", "", str(item.get("npsn") or ""))
+                if not clean_npsn:
+                    return False
+                url = f"{BASE_DOMAIN}/satpen/detail/{clean_npsn}"
+                async with sem:
+                    try:
+                        resp = await client.get(url)
+                        if resp.status_code != 200:
+                            return False
+                        detail = cls._parse_detail_html(resp.text, clean_npsn, url)
+                        if not detail:
+                            return False
+                        for k in (
+                            "akreditasi", "nomor_telepon", "email", "website",
+                            "lintang", "bujur", "alamat_jalan", "nama_desa",
+                            "nama_kecamatan", "nama_kabupaten", "nama_provinsi",
+                        ):
+                            if detail.get(k) not in (None, ""):
+                                item[k] = detail[k]
+                        return True
+                    except Exception:
+                        return False
+
+            results = await asyncio.gather(*[_fetch_one(s) for s in schools])
+            enriched_count = sum(1 for ok in results if ok)
+
+        return schools, enriched_count

@@ -355,12 +355,14 @@ class MasterSchoolService:
         bentuk: str = "SMP",
         status_filter: str = "",
         npsn: str = "",
+        include_details: bool = True,
         actor_id: Optional[UUID] = None,
     ) -> Tuple[bool, str, int, str]:
         """
         Menjalankan crawl resmi langsung dari referensi.data.kemendikdasmen.go.id:
         - mode='npsn'   : Crawl detail lengkap 1 sekolah dari /satpen/detail/{npsn}
-        - mode='region' : Crawl daftar sekolah per Provinsi / Kabupaten / Kecamatan & Jenjang
+        - mode='region' : Crawl daftar sekolah per Provinsi / Kabupaten / Kecamatan & Jenjang,
+                          dan bila include_details=True sekaligus crawl detail lengkap (Akreditasi, Kontak, GPS) paralel.
         Mengembalikan: (ok, pesan, jumlah_ditambah, kata_kunci_redirect)
         """
         if mode == "npsn":
@@ -380,6 +382,10 @@ class MasterSchoolService:
             )
         except Exception as exc:
             return False, f"Gagal melakukan crawl Kemendikdasmen: {exc}", 0, ""
+
+        enriched_count = 0
+        if include_details and crawled:
+            crawled, enriched_count = await KemendikdasmenCrawler.enrich_schools_details(crawled, concurrency=15)
 
         data = cls._load()
         schools = data.setdefault("schools", [])
@@ -401,13 +407,13 @@ class MasterSchoolService:
                 added += 1
             else:
                 ex = existing_map[npsn_val]
-                # Perbarui data pokok dari Kemendikdasmen sambil menjaga akreditasi/kontak yang sudah di-enrich
                 for key in (
                     "nama", "bentuk_pendidikan", "status_satuan_pendidikan",
                     "alamat_jalan", "nama_desa", "nama_kecamatan", "nama_kabupaten", "nama_provinsi",
                     "kode_kecamatan", "kode_kabupaten", "kode_provinsi", "source_url",
+                    "akreditasi", "nomor_telepon", "email", "website", "lintang", "bujur",
                 ):
-                    if normalized.get(key):
+                    if normalized.get(key) not in (None, ""):
                         ex[key] = normalized[key]
                 ex["updated_at"] = now_iso
                 ex["updated_by"] = str(actor_id) if actor_id else ex.get("updated_by")
@@ -417,11 +423,11 @@ class MasterSchoolService:
         cls._save(data)
 
         jenjang_label = "Semua Dikdas" if (bentuk or "").upper() in ("", "ALL") else bentuk.upper()
-        # Ambil potongan nama wilayah terakhir (misal 'Pringsewu' atau 'Lampung') untuk auto-filter tabel
         redirect_kw = scope_label.split(",")[0].replace("Kec. ", "").replace("Kab. ", "").replace("Kota ", "").replace("Prov. ", "").strip()
+        detail_note = f", {enriched_count} detail lengkap (Akreditasi, Kontak & GPS) berhasil diambil" if include_details else ""
         return (
             True,
-            f"Crawl resmi Kemendikdasmen selesai! Wilayah {scope_label} ({jenjang_label}): {added} sekolah baru ditambahkan, {updated} diperbarui.",
+            f"Crawl resmi Kemendikdasmen selesai! Wilayah {scope_label} ({jenjang_label}): {added} baru, {updated} diperbarui{detail_note}.",
             added,
             redirect_kw,
         )
