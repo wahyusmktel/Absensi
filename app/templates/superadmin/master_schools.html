@@ -28,7 +28,7 @@
     <button type="button" onclick="openCreateModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-brand-50 text-brand-700 border border-brand-200 text-sm font-semibold transition">
       <i class="fa-solid fa-plus"></i> Tambah Sekolah
     </button>
-    <a href="/superadmin/master-schools/export-excel?search={{ search }}&status_filter={{ status_filter }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+    <a href="/superadmin/master-schools/export-excel?search={{ search }}&status_filter={{ status_filter }}&jenjang={{ jenjang }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
       <i class="fa-solid fa-file-excel"></i> Export Excel
     </a>
   </div>
@@ -84,12 +84,21 @@
 <!-- Form Pencarian & Filter -->
 <div class="bg-white rounded-2xl border border-slate-200 p-4 mb-5 shadow-sm">
   <form method="get" action="/superadmin/master-schools" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-    <div class="md:col-span-6">
+    <div class="md:col-span-5">
       <label class="form-label">Pencarian Sekolah</label>
-      <input type="text" name="search" value="{{ search }}" placeholder="Cari NPSN, nama sekolah, alamat, desa, kecamatan, kabupaten, provinsi..." class="pp-input">
+      <input type="text" name="search" value="{{ search }}" placeholder="Cari NPSN, nama sekolah, alamat, desa, kabupaten, provinsi..." class="pp-input">
     </div>
-    <div class="md:col-span-3">
-      <label class="form-label">Status Sekolah</label>
+    <div class="md:col-span-2">
+      <label class="form-label">Jenjang</label>
+      <select name="jenjang" class="pp-input">
+        <option value="">Semua Jenjang</option>
+        {% for j in ['SMP', 'MTs', 'SD', 'MI', 'SMA', 'MA', 'SMK', 'TK', 'SLB'] %}
+        <option value="{{ j }}" {% if (jenjang or '')|upper == j|upper %}selected{% endif %}>{{ j }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="md:col-span-2">
+      <label class="form-label">Status</label>
       <select name="status_filter" class="pp-input">
         <option value="">Semua Status</option>
         <option value="Negeri" {% if status_filter == 'Negeri' %}selected{% endif %}>Negeri</option>
@@ -236,19 +245,19 @@
     <span class="text-xs text-slate-500">Halaman <strong>{{ page }}</strong> dari <strong>{{ total_pages }}</strong></span>
     <ul class="pagination">
       <li class="page-item {% if page <= 1 %}disabled{% endif %}">
-        <a class="page-link" href="/superadmin/master-schools?page={{ page - 1 }}&search={{ search }}&status_filter={{ status_filter }}">&laquo;</a>
+        <a class="page-link" href="/superadmin/master-schools?page={{ page - 1 }}&search={{ search }}&status_filter={{ status_filter }}&jenjang={{ jenjang }}">&laquo;</a>
       </li>
       {% for p in range(1, total_pages + 1) %}
       {% if p == 1 or p == total_pages or (p >= page - 2 and p <= page + 2) %}
       <li class="page-item {% if p == page %}active{% endif %}">
-        <a class="page-link" href="/superadmin/master-schools?page={{ p }}&search={{ search }}&status_filter={{ status_filter }}">{{ p }}</a>
+        <a class="page-link" href="/superadmin/master-schools?page={{ p }}&search={{ search }}&status_filter={{ status_filter }}&jenjang={{ jenjang }}">{{ p }}</a>
       </li>
       {% elif p == page - 3 or p == page + 3 %}
       <li class="page-item disabled"><span class="page-link">...</span></li>
       {% endif %}
       {% endfor %}
       <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
-        <a class="page-link" href="/superadmin/master-schools?page={{ page + 1 }}&search={{ search }}&status_filter={{ status_filter }}">&raquo;</a>
+        <a class="page-link" href="/superadmin/master-schools?page={{ page + 1 }}&search={{ search }}&status_filter={{ status_filter }}&jenjang={{ jenjang }}">&raquo;</a>
       </li>
     </ul>
   </div>
@@ -274,16 +283,49 @@
           <div>
             <label class="form-label">Mode Sinkronisasi <span class="text-brand-600">*</span></label>
             <select id="syncModeSelect" name="mode" onchange="toggleSyncFields()" class="pp-input">
-              <option value="npsn">1. Tarik Detail Lengkap Berdasarkan NPSN</option>
-              <option value="keyword">2. Tarik Berdasarkan Kata Kunci / Nama Wilayah / Sekolah</option>
-              <option value="batch">3. Tarik Batch Lanjutan SMP Se-Indonesia (Otomatis)</option>
+              <option value="region_jenjang" selected>1. Tarik Per Jenjang &amp; Per Wilayah (Kabupaten / Kota / Provinsi)</option>
+              <option value="npsn">2. Tarik Detail Lengkap Berdasarkan NPSN</option>
+              <option value="keyword">3. Tarik Berdasarkan Kata Kunci Nama Sekolah</option>
+              <option value="batch">4. Tarik Batch Lanjutan Se-Indonesia (Otomatis)</option>
             </select>
           </div>
 
+          <div id="syncJenjangStatusWrap" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="form-label">Pilih Jenjang Pendidikan</label>
+              <select id="syncJenjangSelect" name="jenjang" class="pp-input">
+                <option value="smp" selected>SMP (Sekolah Menengah Pertama)</option>
+                <option value="mts">MTs (Madrasah Tsanawiyah)</option>
+                <option value="sd">SD (Sekolah Dasar)</option>
+                <option value="mi">MI (Madrasah Ibtidaiyah)</option>
+                <option value="sma">SMA (Sekolah Menengah Atas)</option>
+                <option value="ma">MA (Madrasah Aliyah)</option>
+                <option value="smk">SMK (Sekolah Menengah Kejuruan)</option>
+                <option value="tk">TK (Taman Kanak-Kanak)</option>
+                <option value="slb">SLB (Sekolah Luar Biasa)</option>
+                <option value="">Semua Jenjang</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label">Filter Status Sekolah</label>
+              <select name="status_filter" class="pp-input">
+                <option value="">Semua (Negeri &amp; Swasta)</option>
+                <option value="Negeri">Hanya Negeri</option>
+                <option value="Swasta">Hanya Swasta</option>
+              </select>
+            </div>
+          </div>
+
           <div id="syncQueryWrap">
-            <label id="syncQueryLabel" class="form-label">Masukkan NPSN Sekolah</label>
-            <input type="text" id="syncQueryInput" name="query_value" placeholder="Contoh: 20326575" class="pp-input">
-            <p id="syncQueryHelp" class="text-xs text-slate-400 mt-1">Mengambil data lengkap termasuk Provinsi, Kabupaten/Kota, Kecamatan, Akreditasi, Email, Telepon, dan Koordinat GPS.</p>
+            <label id="syncQueryLabel" class="form-label">Nama Wilayah (Kabupaten / Kota / Provinsi / Kecamatan) <span class="text-brand-600">*</span></label>
+            <input type="text" id="syncQueryInput" name="query_value" required placeholder="Contoh: Pringsewu, Lampung, Bandar Lampung, Brebes" class="pp-input">
+            <div id="syncRegionExamples" class="flex flex-wrap items-center gap-1.5 mt-2">
+              <span class="text-[11px] text-slate-400 mr-1">Contoh cepat:</span>
+              {% for sample_wil in ['Pringsewu', 'Lampung', 'Bandar Lampung', 'Lampung Selatan', 'Brebes', 'Bandung'] %}
+              <button type="button" onclick="document.getElementById('syncQueryInput').value='{{ sample_wil }}'" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 text-[11px] font-medium transition">{{ sample_wil }}</button>
+              {% endfor %}
+            </div>
+            <p id="syncQueryHelp" class="text-xs text-slate-400 mt-1.5">Otomatis menarik seluruh sekolah pada jenjang &amp; wilayah tersebut (hingga 2.000 sekolah per tarikan) lalu menyimpannya ke JSON lokal.</p>
           </div>
 
           <div id="syncBatchWrap" class="hidden">
@@ -419,6 +461,8 @@
     const mode = document.getElementById("syncModeSelect").value;
     const queryWrap = document.getElementById("syncQueryWrap");
     const batchWrap = document.getElementById("syncBatchWrap");
+    const jenjangWrap = document.getElementById("syncJenjangStatusWrap");
+    const examples = document.getElementById("syncRegionExamples");
     const label = document.getElementById("syncQueryLabel");
     const input = document.getElementById("syncQueryInput");
     const help = document.getElementById("syncQueryHelp");
@@ -426,17 +470,31 @@
     if (mode === "batch") {
       queryWrap.classList.add("hidden");
       batchWrap.classList.remove("hidden");
+      jenjangWrap.classList.remove("hidden");
       input.required = false;
+    } else if (mode === "region_jenjang") {
+      queryWrap.classList.remove("hidden");
+      batchWrap.classList.add("hidden");
+      jenjangWrap.classList.remove("hidden");
+      examples.classList.remove("hidden");
+      label.innerHTML = 'Nama Wilayah (Kabupaten / Kota / Provinsi / Kecamatan) <span class="text-brand-600">*</span>';
+      input.placeholder = "Contoh: Pringsewu, Lampung, Bandar Lampung, Brebes";
+      help.textContent = "Otomatis menarik seluruh sekolah pada jenjang & wilayah tersebut (hingga 2.000 sekolah per tarikan) lalu menyimpannya ke JSON lokal.";
+      input.required = true;
     } else if (mode === "keyword") {
       queryWrap.classList.remove("hidden");
       batchWrap.classList.add("hidden");
-      label.textContent = "Kata Kunci / Nama Sekolah / Wilayah";
-      input.placeholder = "Contoh: SMP Negeri 1 Brebes atau Surabaya";
+      jenjangWrap.classList.remove("hidden");
+      examples.classList.add("hidden");
+      label.textContent = "Kata Kunci Nama Sekolah";
+      input.placeholder = "Contoh: SMP Negeri 1 Pringsewu";
       help.textContent = "Mencari dan menyimpan daftar sekolah yang sesuai kata kunci ke JSON lokal.";
       input.required = true;
     } else {
       queryWrap.classList.remove("hidden");
       batchWrap.classList.add("hidden");
+      jenjangWrap.classList.add("hidden");
+      examples.classList.add("hidden");
       label.textContent = "Masukkan NPSN Sekolah";
       input.placeholder = "Contoh: 20326575";
       help.textContent = "Mengambil data lengkap termasuk Provinsi, Kabupaten/Kota, Kecamatan, Akreditasi, Email, Telepon, dan Koordinat GPS.";

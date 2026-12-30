@@ -132,12 +132,18 @@ class MasterSchoolService:
         per_page: int = 10,
         search: Optional[str] = None,
         status_filter: Optional[str] = None,
+        jenjang: Optional[str] = None,
     ) -> Tuple[List[dict], int, int]:
         """
-        Mengambil daftar sekolah aktif (deleted_at is None) dengan pencarian dan paginasi 10 data/halaman.
+        Mengambil daftar sekolah aktif (deleted_at is None) dengan pencarian, filter jenjang/status,
+        dan paginasi 10 data/halaman.
         """
         data = cls._load()
         items = [s for s in data.get("schools", []) if not s.get("deleted_at")]
+
+        if jenjang and jenjang.strip():
+            jf = jenjang.strip().lower()
+            items = [s for s in items if (s.get("bentuk_pendidikan") or "").lower() == jf]
 
         if status_filter and status_filter.strip():
             sf = status_filter.strip().lower()
@@ -167,9 +173,16 @@ class MasterSchoolService:
         cls,
         search: Optional[str] = None,
         status_filter: Optional[str] = None,
+        jenjang: Optional[str] = None,
         max_rows: int = 5000,
     ) -> List[dict]:
-        items, _, _ = cls.list_paginated(page=1, per_page=max_rows, search=search, status_filter=status_filter)
+        items, _, _ = cls.list_paginated(
+            page=1,
+            per_page=max_rows,
+            search=search,
+            status_filter=status_filter,
+            jenjang=jenjang,
+        )
         return items
 
     @classmethod
@@ -346,16 +359,19 @@ class MasterSchoolService:
     @classmethod
     async def sync_from_api(
         cls,
-        mode: str = "batch",
+        mode: str = "region_jenjang",
         query_value: str = "",
         pages: int = 10,
+        jenjang: str = "smp",
+        status_filter: str = "",
         actor_id: Optional[UUID] = None,
     ) -> Tuple[bool, str, int]:
         """
         Sinkronisasi data dari API Data Sekolah Indonesia ke JSON lokal:
-        - mode='npsn'    : Tarik 1 sekolah lengkap berdasarkan NPSN
-        - mode='keyword' : Tarik sekolah berdasarkan kata kunci/wilayah/nama
-        - mode='batch'   : Tarik batch lanjutan sekolah SMP se-Indonesia (maks 50 halaman / 1.000 sekolah per aksi)
+        - mode='region_jenjang' : Tarik seluruh sekolah berdasarkan Jenjang (smp/mts/sd/sma/smk/dll) & Wilayah (Kabupaten/Kota/Provinsi)
+        - mode='npsn'           : Tarik 1 sekolah lengkap berdasarkan NPSN
+        - mode='keyword'        : Tarik sekolah berdasarkan kata kunci nama sekolah
+        - mode='batch'          : Tarik batch lanjutan per jenjang se-Indonesia (maks 50 halaman / 1.000 sekolah per aksi)
         """
         if mode == "npsn":
             ok, msg, item = await cls.lookup_by_npsn(query_value, fetch_remote_if_missing=True, actor_id=actor_id)
@@ -368,14 +384,98 @@ class MasterSchoolService:
         }
         now_iso = datetime.now(timezone.utc).isoformat()
         added = 0
+        updated_existing = 0
         total_remote = data.get("meta", {}).get("total_remote_smp", 0)
+        clean_jenjang = (sanitize_text(jenjang, 20) or "").strip().lower()
+        clean_status = (sanitize_text(status_filter, 20) or "").strip().lower()
 
         try:
             async with httpx.AsyncClient(headers={"User-Agent": "PresensiPintar-SMP/1.0"}) as client:
-                if mode == "keyword":
+                if mode == "region_jenjang":
+                    clean_wilayah = (sanitize_text(query_value, 100) or "").strip()
+                    if not clean_wilayah:
+                        return False, "Nama wilayah (Kabupaten/Kota/Provinsi) wajib diisi.", 0
+
+                    from urllib.parse import urlencode
+
+                    def _build_search_path(off: int) -> str:
+                        qs = {"keyword": clean_wilayah, "limit": 20, "offset": off}
+                        if clean_jenjang:
+                            qs["bentukPendidikan"] = clean_jenjang
+                        return f"search?{urlencode(qs)}"
+
+                    # Ambil halaman pertama untuk tahu total sekolah pada wilayah & jenjang tersebut
+                    first_resp = await client.get(
+                        API_BASE_URL,
+                        params={"path": _build_search_path(0), "case": "title"},
+                        timeout=20.0,
+                    )
+                    if first_resp.status_code != 200:
+                        return False, f"Gagal mengambil data wilayah '{clean_wilayah}' dari API Dapodik.", 0
+
+                    first_payload = first_resp.json()
+                    total_found = int((first_payload.get("meta") or {}).get("total") or 0)
+                    if total_found == 0:
+                        j_label = clean_jenjang.upper() if clean_jenjang else "Semua Jenjang"
+                        return False, f"Tidak ditemukan data {j_label} untuk wilayah '{clean_wilayah}'.", 0
+
+                    # Tarik hingga maksimal 100 halaman (2.000 sekolah) secara paralel agar cepat
+                    total_pages_needed = min(ceil(total_found / 20), 100)
+                    all_batches = [first_payload.get("data") or []]
+
+                    if total_pages_needed > 1:
+                        sem = asyncio.Semaphore(20)
+
+                        async def _fetch_region_page(off: int):
+                            async with sem:
+                                r = await client.get(
+                                    API_BASE_URL,
+                                    params={"path": _build_search_path(off), "case": "title"},
+                                    timeout=20.0,
+                                )
+                                return (r.json().get("data") or []) if r.status_code == 200 else []
+
+                        more_batches = await asyncio.gather(
+                            *[_fetch_region_page(i * 20) for i in range(1, total_pages_needed)]
+                        )
+                        all_batches.extend(more_batches)
+
+                    for batch in all_batches:
+                        for raw in batch:
+                            if clean_status and (raw.get("statusSatuanPendidikan") or "").strip().lower() != clean_status:
+                                continue
+                            npsn = str(raw.get("npsn") or "").strip()
+                            if not npsn:
+                                continue
+                            if npsn not in existing_map:
+                                new_obj = cls._normalize_remote(raw, now_iso, actor_id=actor_id)
+                                # Simpan penanda wilayah pencarian bila field kabupaten/provinsi dari search masih kosong
+                                if not new_obj.get("nama_kabupaten") and not new_obj.get("nama_provinsi"):
+                                    new_obj["nama_kabupaten"] = clean_wilayah
+                                schools.insert(0, new_obj)
+                                existing_map[npsn] = new_obj
+                                added += 1
+                            else:
+                                # Jika sudah ada namun wilayah belum terisi, lengkapi penanda wilayah
+                                existing_obj = existing_map[npsn]
+                                if not existing_obj.get("nama_kabupaten") and not existing_obj.get("nama_provinsi"):
+                                    existing_obj["nama_kabupaten"] = clean_wilayah
+                                    existing_obj["updated_at"] = now_iso
+                                    updated_existing += 1
+
+                    data.setdefault("meta", {})["last_synced_at"] = now_iso
+                    cls._save(data)
+                    j_label = clean_jenjang.upper() if clean_jenjang else "Semua Jenjang"
+                    return (
+                        True,
+                        f"Berhasil menarik data {j_label} wilayah '{clean_wilayah}' (ditemukan {total_found} sekolah di Dapodik: {added} baru ditambahkan, {updated_existing} diperbarui).",
+                        added,
+                    )
+
+                elif mode == "keyword":
                     clean_kw = sanitize_text(query_value, 100) or ""
                     if not clean_kw:
-                        return False, "Kata kunci pencarian/wilayah wajib diisi.", 0
+                        return False, "Kata kunci pencarian/sekolah wajib diisi.", 0
                     resp = await client.get(
                         API_BASE_URL,
                         params={"keyword": clean_kw, "case": "title"},
@@ -385,6 +485,8 @@ class MasterSchoolService:
                         return False, "Gagal mengambil data dari API untuk kata kunci tersebut.", 0
                     items = resp.json().get("data") or []
                     for raw in items:
+                        if clean_status and (raw.get("statusSatuanPendidikan") or "").strip().lower() != clean_status:
+                            continue
                         npsn = str(raw.get("npsn") or "").strip()
                         if npsn and npsn not in existing_map:
                             new_obj = cls._normalize_remote(raw, now_iso, actor_id=actor_id)
@@ -392,16 +494,20 @@ class MasterSchoolService:
                             existing_map[npsn] = new_obj
                             added += 1
                 else:
-                    # Batch massal SMP Indonesia (lanjut dari offset saat ini)
+                    # Batch massal per jenjang se-Indonesia (lanjut dari offset saat ini)
                     safe_pages = min(max(int(pages or 10), 1), 50)
-                    start_offset = len(existing_map)
+                    target_jenjang = clean_jenjang or "smp"
+                    start_offset = sum(
+                        1 for s in schools
+                        if not s.get("deleted_at") and (s.get("bentuk_pendidikan") or "").lower() == target_jenjang
+                    )
                     sem = asyncio.Semaphore(15)
 
                     async def _get_batch(off: int):
                         async with sem:
                             r = await client.get(
                                 API_BASE_URL,
-                                params={"path": f"search?bentukPendidikan=smp&limit=20&offset={off}", "case": "title"},
+                                params={"path": f"search?bentukPendidikan={target_jenjang}&limit=20&offset={off}", "case": "title"},
                                 timeout=20.0,
                             )
                             return r.json() if r.status_code == 200 else {}
@@ -409,9 +515,11 @@ class MasterSchoolService:
                     tasks = [_get_batch(start_offset + i * 20) for i in range(safe_pages)]
                     results = await asyncio.gather(*tasks)
                     for payload in results:
-                        if payload.get("meta", {}).get("total"):
+                        if target_jenjang == "smp" and payload.get("meta", {}).get("total"):
                             total_remote = int(payload["meta"]["total"])
                         for raw in payload.get("data") or []:
+                            if clean_status and (raw.get("statusSatuanPendidikan") or "").strip().lower() != clean_status:
+                                continue
                             npsn = str(raw.get("npsn") or "").strip()
                             if npsn and npsn not in existing_map:
                                 new_obj = cls._normalize_remote(raw, now_iso, actor_id=actor_id)

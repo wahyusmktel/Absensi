@@ -2074,12 +2074,13 @@ async def superadmin_master_schools_page(
     page: int = 1,
     search: Optional[str] = None,
     status_filter: Optional[str] = None,
+    jenjang: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
 ):
     """
     Halaman Superadmin untuk mengelola Data Pokok Sekolah se-Indonesia dari file JSON lokal
     yang disinkronkan dari API Dapodik (arv-fazriansyah/api-data-sekolah-indonesia).
-    Paginasi 10 data per halaman + pencarian + filter status Negeri/Swasta.
+    Paginasi 10 data per halaman + pencarian + filter jenjang & status Negeri/Swasta.
     """
     user, school = await _get_auth_context(request, db)
     if not user:
@@ -2095,6 +2096,7 @@ async def superadmin_master_schools_page(
         per_page=10,
         search=search,
         status_filter=status_filter,
+        jenjang=jenjang,
     )
     stats = MasterSchoolService.get_stats()
 
@@ -2111,6 +2113,7 @@ async def superadmin_master_schools_page(
             "total_pages": total_pages,
             "search": search or "",
             "status_filter": status_filter or "",
+            "jenjang": jenjang or "",
             "active_menu": "master_schools",
             "range": range,
         },
@@ -2120,13 +2123,16 @@ async def superadmin_master_schools_page(
 @router.post("/superadmin/master-schools/sync")
 async def superadmin_master_schools_sync(
     request: Request,
-    mode: str = Form("batch"),
+    mode: str = Form("region_jenjang"),
     query_value: Optional[str] = Form(""),
     pages: int = Form(10),
+    jenjang: Optional[str] = Form("smp"),
+    status_filter: Optional[str] = Form(""),
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Tarik / sinkronisasi data sekolah dari API Dapodik ke file JSON lokal.
+    Tarik / sinkronisasi data sekolah dari API Dapodik ke file JSON lokal
+    (mendukung filter per Jenjang & per Wilayah, per NPSN, kata kunci, dan batch).
     """
     user, _ = await _get_auth_context(request, db)
     if not user or user.role != UserRole.SUPERADMIN:
@@ -2136,6 +2142,8 @@ async def superadmin_master_schools_sync(
         mode=mode,
         query_value=query_value or "",
         pages=pages,
+        jenjang=jenjang or "",
+        status_filter=status_filter or "",
         actor_id=user.id,
     )
     await AuditService.log_event(
@@ -2146,9 +2154,21 @@ async def superadmin_master_schools_sync(
         request=request,
         status_code=200 if ok else 400,
         severity="INFO" if ok else "WARNING",
-        details={"mode": mode, "query_value": query_value, "pages": pages, "added": count, "ok": ok},
+        details={
+            "mode": mode,
+            "jenjang": jenjang,
+            "status_filter": status_filter,
+            "query_value": query_value,
+            "pages": pages,
+            "added": count,
+            "ok": ok,
+        },
     )
-    response = RedirectResponse(url="/superadmin/master-schools", status_code=status.HTTP_303_SEE_OTHER)
+    redirect_url = "/superadmin/master-schools"
+    if ok and mode == "region_jenjang" and query_value:
+        from urllib.parse import urlencode
+        redirect_url = "/superadmin/master-schools?" + urlencode({"search": query_value.strip(), "jenjang": (jenjang or "").upper()})
+    response = RedirectResponse(url=redirect_url, status_code=status.HTTP_303_SEE_OTHER)
     set_flash_toast(response, msg, "success" if ok else "error")
     return response
 
@@ -2244,6 +2264,7 @@ async def superadmin_master_schools_export_excel(
     request: Request,
     search: Optional[str] = None,
     status_filter: Optional[str] = None,
+    jenjang: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -2253,7 +2274,12 @@ async def superadmin_master_schools_export_excel(
     if not user or user.role != UserRole.SUPERADMIN:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses ditolak.")
 
-    items = MasterSchoolService.get_all_filtered(search=search, status_filter=status_filter, max_rows=5000)
+    items = MasterSchoolService.get_all_filtered(
+        search=search,
+        status_filter=status_filter,
+        jenjang=jenjang,
+        max_rows=5000,
+    )
     headers = [
         "No", "NPSN", "Nama Sekolah", "Jenjang", "Status", "Akreditasi",
         "Alamat", "Desa / Kelurahan", "Kecamatan", "Kabupaten / Kota", "Provinsi", "Telepon", "Email"
