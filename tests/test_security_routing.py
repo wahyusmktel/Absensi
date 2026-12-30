@@ -19,7 +19,7 @@ async def test_invalid_url_renders_custom_404_page():
         assert res.status_code == 404
         assert "404" in res.text
         assert "Halaman Tidak Ditemukan" in res.text
-        assert "PresensiPintar" in res.text
+        assert "SISFO Hub" in res.text
         assert "/dashboard" in res.text
 
 

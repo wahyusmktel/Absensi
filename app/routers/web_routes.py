@@ -16,6 +16,7 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user_from_token
+from app.core.captcha import generate_captcha, verify_captcha
 from app.core.csrf import CSRF_COOKIE_NAME, set_flash_toast, verify_csrf_request
 from app.core.database import get_db
 from app.core.security import get_password_hash
@@ -179,8 +180,89 @@ async def root(
 
 
 # ---------------------------------------------------------
-# AUTENTIKASI: Login, Register, Logout
+# AUTENTIKASI: CAPTCHA, Lookup NPSN, Login, Register, Logout
 # ---------------------------------------------------------
+
+@router.get("/auth/captcha")
+async def auth_captcha_endpoint():
+    """
+    Menghasilkan CAPTCHA SVG bertanda tangan baru untuk halaman Login & Registrasi (SPA).
+    """
+    cap = generate_captcha()
+    return JSONResponse({"ok": True, **cap})
+
+
+@router.get("/auth/lookup-npsn")
+async def auth_lookup_npsn(
+    npsn: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Lookup identitas sekolah berdasarkan NPSN untuk Wizard Registrasi Langkah 1.
+    1. Memeriksa apakah NPSN sudah terdaftar di database SISFO Hub.
+    2. Mengambil data pokok dari cache JSON lokal (/superadmin/master-schools),
+       dengan fallback otomatis ke server resmi Kemendikdasmen RI.
+    """
+    import re as _re
+    clean_npsn = _re.sub(r"\D", "", npsn or "").strip()
+    if len(clean_npsn) < 6:
+        return JSONResponse(
+            {"ok": False, "message": "Masukkan NPSN yang valid (minimal 8 digit angka)."},
+            status_code=400,
+        )
+
+    existing = await db.execute(
+        select(School).where(School.npsn == clean_npsn, School.deleted_at.is_(None))
+    )
+    if existing.scalar_one_or_none():
+        return JSONResponse(
+            {
+                "ok": False,
+                "already_registered": True,
+                "message": f"Sekolah dengan NPSN {clean_npsn} sudah terdaftar di SISFO Hub. Silakan langsung masuk.",
+            },
+            status_code=409,
+        )
+
+    ok, msg, item = await MasterSchoolService.lookup_by_npsn(clean_npsn, fetch_remote_if_missing=True)
+    if not ok or not item:
+        return JSONResponse(
+            {"ok": False, "message": msg or f"NPSN {clean_npsn} tidak ditemukan."},
+            status_code=404,
+        )
+
+    wilayah_parts = [
+        item.get("nama_desa"),
+        item.get("nama_kecamatan"),
+        item.get("nama_kabupaten"),
+        item.get("nama_provinsi"),
+    ]
+    full_region = ", ".join(p for p in wilayah_parts if p)
+    full_address = ", ".join(p for p in [item.get("alamat_jalan"), full_region] if p)
+
+    return JSONResponse(
+        {
+            "ok": True,
+            "message": "Identitas sekolah berhasil ditemukan.",
+            "school": {
+                "npsn": item.get("npsn") or clean_npsn,
+                "nama": item.get("nama") or "",
+                "bentuk_pendidikan": item.get("bentuk_pendidikan") or "SMP",
+                "status_satuan_pendidikan": item.get("status_satuan_pendidikan") or "",
+                "akreditasi": item.get("akreditasi") or "-",
+                "alamat_jalan": item.get("alamat_jalan") or "",
+                "full_address": full_address,
+                "full_region": full_region,
+                "nama_desa": item.get("nama_desa") or "",
+                "nama_kecamatan": item.get("nama_kecamatan") or "",
+                "nama_kabupaten": item.get("nama_kabupaten") or "",
+                "nama_provinsi": item.get("nama_provinsi") or "",
+                "nomor_telepon": item.get("nomor_telepon") or "",
+                "email": item.get("email") or "",
+            },
+        }
+    )
+
 
 @router.get("/login", response_class=HTMLResponse)
 async def login_page(
@@ -188,18 +270,21 @@ async def login_page(
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Halaman masuk (login).
-    Jika pengguna sudah memiliki sesi login aktif, otomatis dialihkan ke /dashboard
-    sehingga tidak dapat mengakses kembali formulir login.
+    Halaman masuk (login) fullpage SISFO Hub.
+    Jika pengguna sudah memiliki sesi login aktif, otomatis dialihkan ke /dashboard.
     """
     user, _ = await _get_auth_context(request, db)
     if user:
         return RedirectResponse(url="/dashboard", status_code=status.HTTP_302_FOUND)
 
+    cap = generate_captcha()
     return templates.TemplateResponse(
         request=request,
         name="auth/login.html",
-        context={}
+        context={
+            "captcha_token": cap["token"],
+            "captcha_svg": cap["svg_data_url"],
+        },
     )
 
 
@@ -208,22 +293,64 @@ async def login_submit(
     request: Request,
     email: str = Form(...),
     password: str = Form(...),
+    captcha_token: Optional[str] = Form(None),
+    captcha_answer: Optional[str] = Form(None),
     db: AsyncSession = Depends(get_db)
 ):
+    is_spa = request.headers.get("X-Requested-With") == "fetch"
+
     # Jika sudah login, langsung alihkan ke dashboard
     user_check, _ = await _get_auth_context(request, db)
     if user_check:
+        if is_spa:
+            return JSONResponse({"ok": True, "redirect": "/dashboard", "message": "Sesi aktif ditemukan."})
         return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+
+    # Validasi CAPTCHA wajib untuk sesi SPA / form yang menyertakan captcha_token
+    if is_spa or captcha_token is not None:
+        if not verify_captcha(captcha_token, captcha_answer):
+            await AuditService.log_event(
+                db,
+                action="CAPTCHA_FAILED",
+                resource_type="auth",
+                actor_email=email.strip().lower(),
+                request=request,
+                status_code=400,
+                severity="WARNING",
+                details={"reason": "Kode CAPTCHA login tidak sesuai atau kadaluarsa"},
+            )
+            if is_spa:
+                return JSONResponse(
+                    {"ok": False, "message": "Kode verifikasi CAPTCHA salah atau kadaluarsa. Silakan coba lagi."},
+                    status_code=400,
+                )
+            cap = generate_captcha()
+            return templates.TemplateResponse(
+                request=request,
+                name="auth/login.html",
+                context={
+                    "error_msg": "Kode verifikasi CAPTCHA salah atau kadaluarsa.",
+                    "email": email,
+                    "captcha_token": cap["token"],
+                    "captcha_svg": cap["svg_data_url"],
+                },
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
 
     try:
         login_data = LoginRequest(email=email, password=password)
     except ValidationError:
+        if is_spa:
+            return JSONResponse({"ok": False, "message": "Format email atau kata sandi tidak valid."}, status_code=400)
+        cap = generate_captcha()
         return templates.TemplateResponse(
             request=request,
             name="auth/login.html",
             context={
                 "error_msg": "Format email atau kata sandi tidak valid.",
                 "email": email,
+                "captcha_token": cap["token"],
+                "captcha_svg": cap["svg_data_url"],
             },
             status_code=status.HTTP_400_BAD_REQUEST
         )
@@ -240,12 +367,17 @@ async def login_submit(
             severity="WARNING",
             details={"reason": msg},
         )
+        if is_spa:
+            return JSONResponse({"ok": False, "message": msg}, status_code=400)
+        cap = generate_captcha()
         return templates.TemplateResponse(
             request=request,
             name="auth/login.html",
             context={
                 "error_msg": msg,
                 "email": email,
+                "captcha_token": cap["token"],
+                "captcha_svg": cap["svg_data_url"],
             },
             status_code=status.HTTP_400_BAD_REQUEST
         )
@@ -262,7 +394,14 @@ async def login_submit(
         details={"role": user.role.value},
     )
 
-    response = RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+    if is_spa:
+        response = JSONResponse(
+            {"ok": True, "redirect": "/dashboard", "message": f"Selamat datang kembali, {user.full_name}!"}
+        )
+    else:
+        response = RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+        set_flash_toast(response, f"Selamat datang kembali, {user.full_name}!", "success")
+
     response.set_cookie(
         key="access_token",
         value=token,
@@ -271,7 +410,6 @@ async def login_submit(
         samesite="lax",
         max_age=86400,
     )
-    set_flash_toast(response, f"Selamat datang kembali, {user.full_name}!", "success")
     return response
 
 
@@ -281,19 +419,22 @@ async def register_page(
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Halaman registrasi sekolah.
+    Halaman registrasi sekolah Wizard fullpage SISFO Hub.
     Jika pengguna sudah login, otomatis diarahkan ke /dashboard.
     """
     user, _ = await _get_auth_context(request, db)
     if user:
         return RedirectResponse(url="/dashboard", status_code=status.HTTP_302_FOUND)
 
+    cap = generate_captcha()
     return templates.TemplateResponse(
         request=request,
         name="auth/register.html",
         context={
-            "form": {}
-        }
+            "form": {},
+            "captcha_token": cap["token"],
+            "captcha_svg": cap["svg_data_url"],
+        },
     )
 
 
@@ -310,8 +451,11 @@ async def register_submit(
     operator_password: str = Form(...),
     operator_phone: Optional[str] = Form(None),
     operator_nip: Optional[str] = Form(None),
+    captcha_token: Optional[str] = Form(None),
+    captcha_answer: Optional[str] = Form(None),
     db: AsyncSession = Depends(get_db)
 ):
+    is_spa = request.headers.get("X-Requested-With") == "fetch"
     form_data = {
         "school_npsn": school_npsn,
         "school_name": school_name,
@@ -323,6 +467,37 @@ async def register_submit(
         "operator_phone": operator_phone,
         "operator_nip": operator_nip,
     }
+
+    # Validasi CAPTCHA wajib pada pendaftaran tahap akhir (browser SPA / form dengan captcha_token)
+    if is_spa or captcha_token is not None:
+        if not verify_captcha(captcha_token, captcha_answer):
+            await AuditService.log_event(
+                db,
+                action="CAPTCHA_FAILED",
+                resource_type="school_register",
+                actor_email=operator_email.strip().lower(),
+                request=request,
+                status_code=400,
+                severity="WARNING",
+                details={"reason": "Kode CAPTCHA registrasi tidak sesuai", "npsn": school_npsn},
+            )
+            if is_spa:
+                return JSONResponse(
+                    {"ok": False, "message": "Kode verifikasi CAPTCHA salah atau kadaluarsa. Silakan ulangi."},
+                    status_code=400,
+                )
+            cap = generate_captcha()
+            return templates.TemplateResponse(
+                request=request,
+                name="auth/register.html",
+                context={
+                    "error_msg": "Kode verifikasi CAPTCHA salah atau kadaluarsa.",
+                    "form": form_data,
+                    "captcha_token": cap["token"],
+                    "captcha_svg": cap["svg_data_url"],
+                },
+                status_code=status.HTTP_400_BAD_REQUEST,
+            )
 
     try:
         reg_payload = SchoolRegistrationRequest(
@@ -339,12 +514,17 @@ async def register_submit(
         )
     except ValidationError as ve:
         error_first = ve.errors()[0]["msg"]
+        if is_spa:
+            return JSONResponse({"ok": False, "message": f"Validasi gagal: {error_first}"}, status_code=400)
+        cap = generate_captcha()
         return templates.TemplateResponse(
             request=request,
             name="auth/register.html",
             context={
                 "error_msg": f"Validasi gagal: {error_first}",
                 "form": form_data,
+                "captcha_token": cap["token"],
+                "captcha_svg": cap["svg_data_url"],
             },
             status_code=status.HTTP_400_BAD_REQUEST
         )
@@ -361,12 +541,17 @@ async def register_submit(
             severity="WARNING",
             details={"reason": msg, "npsn": school_npsn},
         )
+        if is_spa:
+            return JSONResponse({"ok": False, "message": msg}, status_code=400)
+        cap = generate_captcha()
         return templates.TemplateResponse(
             request=request,
             name="auth/register.html",
             context={
                 "error_msg": msg,
                 "form": form_data,
+                "captcha_token": cap["token"],
+                "captcha_svg": cap["svg_data_url"],
             },
             status_code=status.HTTP_400_BAD_REQUEST
         )
@@ -383,7 +568,23 @@ async def register_submit(
         details={"school_name": school.name if school else school_name, "npsn": school_npsn},
     )
 
-    # Bersih tanpa query parameter di URL, notifikasi via Flash Toast Cookie
+    if is_spa:
+        return JSONResponse(
+            {
+                "ok": True,
+                "message": "Pendaftaran sekolah dan akun operator berhasil!",
+                "summary": {
+                    "school_npsn": school.npsn if school else school_npsn,
+                    "school_name": school.name if school else school_name,
+                    "school_address": school.address if school else (school_address or "-"),
+                    "operator_name": operator.full_name if operator else operator_name,
+                    "operator_email": operator.email if operator else operator_email,
+                    "operator_nip": operator.nip if operator else (operator_nip or "-"),
+                    "operator_phone": operator.phone if operator else (operator_phone or "-"),
+                },
+            }
+        )
+
     response = RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
     set_flash_toast(response, "Registrasi sekolah berhasil! Silakan masuk menggunakan akun operator Anda.", "success")
     return response

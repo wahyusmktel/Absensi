@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" width="800" height="900">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#88BDA4"/>
+      <stop offset="50%" stop-color="#659287"/>
+      <stop offset="100%" stop-color="#4A7369"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="900" fill="url(#bg2)"/>
+  <circle cx="650" cy="170" r="190" fill="#E6F2DD" opacity="0.16"/>
+  <circle cx="150" cy="740" r="210" fill="#B1D3B9" opacity="0.14"/>
+  <!-- Ilustrasi Dashboard & Jadwal Terintegrasi -->
+  <g transform="translate(105, 170)">
+    <rect x="0" y="0" width="590" height="400" rx="28" fill="#FFFFFF" opacity="0.96"/>
+    <!-- Header Mockup -->
+    <rect x="28" y="28" width="150" height="16" rx="8" fill="#659287"/>
+    <rect x="460" y="26" width="102" height="22" rx="11" fill="#E6F2DD"/>
+    <!-- 3 Kartu Statistik -->
+    <rect x="28" y="72" width="166" height="94" rx="16" fill="#E6F2DD"/>
+    <rect x="46" y="92" width="70" height="10" rx="5" fill="#659287" opacity="0.6"/>
+    <rect x="46" y="114" width="96" height="26" rx="8" fill="#659287"/>
+
+    <rect x="212" y="72" width="166" height="94" rx="16" fill="#F2F8EE" stroke="#B1D3B9" stroke-width="2"/>
+    <rect x="230" y="92" width="70" height="10" rx="5" fill="#88BDA4"/>
+    <rect x="230" y="114" width="84" height="26" rx="8" fill="#88BDA4"/>
+
+    <rect x="396" y="72" width="166" height="94" rx="16" fill="#F2F8EE" stroke="#B1D3B9" stroke-width="2"/>
+    <rect x="414" y="92" width="70" height="10" rx="5" fill="#659287" opacity="0.6"/>
+    <rect x="414" y="114" width="90" height="26" rx="8" fill="#517A70"/>
+
+    <!-- Grafik Bar Kehadiran -->
+    <rect x="28" y="190" width="534" height="182" rx="18" fill="#F7FAF5" stroke="#E6F2DD" stroke-width="2"/>
+    <rect x="64" y="280" width="44" height="68" rx="8" fill="#B1D3B9"/>
+    <rect x="136" y="245" width="44" height="103" rx="8" fill="#88BDA4"/>
+    <rect x="208" y="220" width="44" height="128" rx="8" fill="#659287"/>
+    <rect x="280" y="255" width="44" height="93" rx="8" fill="#88BDA4"/>
+    <rect x="352" y="212" width="44" height="136" rx="8" fill="#659287"/>
+    <rect x="424" y="236" width="44" height="112" rx="8" fill="#88BDA4"/>
+    <rect x="496" y="268" width="44" height="80" rx="8" fill="#B1D3B9"/>
+  </g>
+</svg>

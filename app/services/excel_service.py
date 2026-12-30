@@ -45,24 +45,24 @@ class ExcelExportService:
         ws.page_setup.fitToHeight = 0
         ws.sheet_properties.pageSetUpPr.fitToPage = True
 
-        # Palet Warna Soft Light Putih & Merah Cerah
-        crimson_dark_fill = PatternFill(start_color="BE123C", end_color="BE123C", fill_type="solid")
-        crimson_header_fill = PatternFill(start_color="E11D48", end_color="E11D48", fill_type="solid")
-        rose_summary_fill = PatternFill(start_color="FFF1F2", end_color="FFF1F2", fill_type="solid")
-        zebra_fill = PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid")
+        # Palet Warna Soft Light SISFO Hub (Putih & Sage Teal)
+        crimson_dark_fill = PatternFill(start_color="517A70", end_color="517A70", fill_type="solid")
+        crimson_header_fill = PatternFill(start_color="659287", end_color="659287", fill_type="solid")
+        rose_summary_fill = PatternFill(start_color="E6F2DD", end_color="E6F2DD", fill_type="solid")
+        zebra_fill = PatternFill(start_color="F7FAF5", end_color="F7FAF5", fill_type="solid")
         white_fill = PatternFill(start_color="FFFFFF", end_color="FFFFFF", fill_type="solid")
 
         # Tipografi standar yang bersih dan mudah dibaca
         title_font = Font(name="Calibri", size=14, bold=True, color="FFFFFF")
-        sub_font = Font(name="Calibri", size=10, italic=False, color="FFE4E6")
-        summary_font = Font(name="Calibri", size=10, bold=True, color="9F1239")
+        sub_font = Font(name="Calibri", size=10, italic=False, color="E6F2DD")
+        summary_font = Font(name="Calibri", size=10, bold=True, color="3F6259")
         header_font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
         data_font = Font(name="Calibri", size=10, color="1E293B")
         footer_font = Font(name="Calibri", size=9, italic=True, color="64748B")
 
         # Border tabel rapi
-        thin_side = Side(border_style="thin", color="E2E8F0")
-        header_bottom = Side(border_style="medium", color="9F1239")
+        thin_side = Side(border_style="thin", color="D5E5D9")
+        header_bottom = Side(border_style="medium", color="517A70")
         border_data = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
         border_header = Border(left=thin_side, right=thin_side, top=thin_side, bottom=header_bottom)
 
@@ -71,7 +71,7 @@ class ExcelExportService:
 
         # 1. Kop Sekolah (Baris 1)
         ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=num_cols)
-        top_cell = ws.cell(row=1, column=1, value=f"PRESENSIPINTAR SMP  |  {school_name.upper()}")
+        top_cell = ws.cell(row=1, column=1, value=f"SISFO HUB  |  {school_name.upper()}")
         top_cell.font = title_font
         top_cell.fill = crimson_dark_fill
         top_cell.alignment = Alignment(horizontal="center", vertical="center")
@@ -140,7 +140,7 @@ class ExcelExportService:
         f_cell = ws.cell(
             row=footer_row,
             column=1,
-            value=f"Dokumen resmi dihasilkan oleh PresensiPintar SMP ({school_name}) — Standar Audit ISO/IEC 27001:2022",
+            value=f"Dokumen resmi dihasilkan oleh SISFO Hub ({school_name}) — Standar Audit ISO/IEC 27001:2022",
         )
         f_cell.font = footer_font
         f_cell.alignment = Alignment(horizontal="right", vertical="center")

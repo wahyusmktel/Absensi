@@ -178,3 +178,40 @@ async def test_superadmin_master_schools_json_page_and_crud():
         ws = wb.active
         assert ws.auto_filter.ref is not None
         assert ws.freeze_panes == "A6"
+
+
+@pytest.mark.asyncio
+async def test_captcha_verification_and_register_wizard():
+    """
+    Memastikan endpoint CAPTCHA SVG, penolakan CAPTCHA salah pada login SPA,
+    serta halaman wizard registrasi SISFO Hub berfungsi dengan baik.
+    """
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        cap_res = await ac.get("/auth/captcha")
+        assert cap_res.status_code == 200
+        cap_data = cap_res.json()
+        assert cap_data["ok"] is True
+        assert cap_data["svg_data_url"].startswith("data:image/svg+xml;base64,")
+
+        # Uji tolak login SPA jika CAPTCHA salah
+        csrf = cap_res.cookies.get("presensi_csrf")
+        bad_login = await ac.post(
+            "/login",
+            headers={"X-Requested-With": "fetch", "X-CSRF-Token": csrf or ""},
+            data={
+                "email": settings.SUPERADMIN_EMAIL,
+                "password": settings.SUPERADMIN_PASSWORD,
+                "captcha_token": cap_data["token"],
+                "captcha_answer": "SALAH",
+            },
+        )
+        assert bad_login.status_code == 400
+        assert bad_login.json()["ok"] is False
+
+        # Uji halaman register wizard
+        reg_page = await ac.get("/register")
+        assert reg_page.status_code == 200
+        assert "SISFO Hub" in reg_page.text
+        assert "Cari Sekolah Berdasarkan NPSN" in reg_page.text
+        assert "sisfo-hub-logo.png" in reg_page.text

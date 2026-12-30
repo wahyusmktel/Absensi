@@ -4,8 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ request.state.csrf_token if request and request.state and request.state.csrf_token else '' }}">
-    <title>Masuk - PresensiPintar SMP</title>
+    <title>Masuk - SISFO Hub</title>
 
+    <link rel="icon" type="image/png" href="/static/assets/brand/sisfo-hub-logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -17,8 +18,16 @@
             fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
             colors: {
               brand: {
-                50: '#fff1f2', 100: '#ffe4e6', 200: '#fecdd3', 300: '#fda4af',
-                500: '#f43f5e', 600: '#e11d48', 700: '#be123c',
+                50: '#F4F9F0',
+                100: '#E6F2DD',
+                200: '#CBE3CD',
+                300: '#B1D3B9',
+                400: '#88BDA4',
+                500: '#76A795',
+                600: '#659287',
+                700: '#517A70',
+                800: '#3F6259',
+                900: '#2E4A43',
               },
             },
           },
@@ -29,7 +38,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link rel="stylesheet" href="/static/css/app-tailwind.css">
   </head>
-  <body class="min-h-screen bg-slate-50 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
+  <body class="min-h-screen bg-white text-slate-800 antialiased">
     {% set _ft = request.state.flash_toast if (request and request.state and request.state.flash_toast) else none %}
     {% if _ft %}
     <div id="serverFlashToast" class="hidden" data-message="{{ _ft.message }}" data-category="{{ _ft.category }}"></div>
@@ -37,132 +46,192 @@
     <div id="serverFlashToast" class="hidden" data-message="{{ error_msg }}" data-category="error"></div>
     {% endif %}
 
-    <div class="max-w-4xl w-full mx-auto bg-white rounded-3xl shadow-xl shadow-slate-200/70 border border-slate-200/80 overflow-hidden grid grid-cols-1 md:grid-cols-12">
-      <!-- Panel Kiri: Informasi Brand (Putih & Aksen Merah Cerah) -->
-      <div class="md:col-span-5 bg-gradient-to-br from-brand-600 to-brand-700 text-white p-8 sm:p-10 flex flex-col justify-between">
-        <div>
-          <div class="inline-flex items-center gap-2.5 bg-white/15 backdrop-blur px-3.5 py-2 rounded-xl border border-white/20 mb-8">
-            <i class="fa-solid fa-graduation-cap text-lg"></i>
-            <span class="font-bold tracking-tight">PresensiPintar SMP</span>
+    <!-- Fullpage Split Layout -->
+    <div class="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12">
+      <!-- SISI KIRI: SLIDER GAMBAR FULLHEIGHT -->
+      <div id="loginSlider" class="hidden lg:flex lg:col-span-7 relative overflow-hidden bg-brand-100 select-none">
+        <!-- Slide 1 -->
+        <div class="login-slide absolute inset-0 transition-opacity duration-700 opacity-100" data-slide="0">
+          <img src="/static/assets/slides/slide-1.svg" alt="Manajemen Sekolah Terpadu" class="w-full h-full object-cover">
+          <div class="absolute inset-x-0 bottom-0 p-12 bg-gradient-to-t from-brand-900/80 via-brand-900/35 to-transparent text-white">
+            <h2 class="text-3xl font-extrabold tracking-tight">Kelola Operasional Sekolah Lebih Tenang</h2>
+            <p class="text-sm text-brand-100 mt-2 max-w-lg leading-relaxed">
+              Satu ruang kerja terpadu untuk memantau jadwal pelajaran, guru piket, dan aktivitas harian sekolah secara rapi.
+            </p>
           </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold leading-tight mb-3">
-            Sistem Absensi & Akademik Sekolah
-          </h1>
-          <p class="text-rose-100 text-sm leading-relaxed">
-            Kelola kehadiran guru berbasis foto kelas & GPS, jadwal pelajaran, guru piket, serta laporan rekapitulasi secara cepat dan terintegrasi.
-          </p>
         </div>
 
-        <div class="mt-8 pt-6 border-t border-white/15 space-y-2.5 text-xs text-rose-100">
-          <div class="flex items-center gap-2">
-            <i class="fa-solid fa-shield-halved text-white"></i>
-            <span>Standar Keamanan & Audit ISO/IEC 27001:2022</span>
+        <!-- Slide 2 -->
+        <div class="login-slide absolute inset-0 transition-opacity duration-700 opacity-0 pointer-events-none" data-slide="1">
+          <img src="/static/assets/slides/slide-2.svg" alt="Pemantauan Kehadiran Real-Time" class="w-full h-full object-cover">
+          <div class="absolute inset-x-0 bottom-0 p-12 bg-gradient-to-t from-brand-900/80 via-brand-900/35 to-transparent text-white">
+            <h2 class="text-3xl font-extrabold tracking-tight">Pantau Kehadiran &amp; Jadwal Real-Time</h2>
+            <p class="text-sm text-brand-100 mt-2 max-w-lg leading-relaxed">
+              Ringkasan kehadiran kelas, jadwal mengajar, dan rekapitulasi sekolah tersaji langsung di dasbor sesuai peran masing-masing.
+            </p>
           </div>
-          <div class="flex items-center gap-2">
-            <i class="fa-solid fa-location-dot text-white"></i>
-            <span>Verifikasi Foto Kelas & Koordinat GPS</span>
+        </div>
+
+        <!-- Slide 3 -->
+        <div class="login-slide absolute inset-0 transition-opacity duration-700 opacity-0 pointer-events-none" data-slide="2">
+          <img src="/static/assets/slides/slide-3.svg" alt="Kolaborasi Seluruh Ekosistem Sekolah" class="w-full h-full object-cover">
+          <div class="absolute inset-x-0 bottom-0 p-12 bg-gradient-to-t from-brand-900/80 via-brand-900/35 to-transparent text-white">
+            <h2 class="text-3xl font-extrabold tracking-tight">Sinergi Operator, Kepala Sekolah, Guru &amp; Siswa</h2>
+            <p class="text-sm text-brand-100 mt-2 max-w-lg leading-relaxed">
+              Dirancang khusus untuk kebutuhan sekolah di Indonesia dengan tampilan ringan, bersih, dan mudah digunakan setiap hari.
+            </p>
           </div>
-          <div class="flex items-center gap-2">
-            <i class="fa-solid fa-file-excel text-white"></i>
-            <span>Laporan Siap Analisa (Excel & Cetak)</span>
+        </div>
+
+        <!-- Brand Badge Kiri Atas -->
+        <div class="absolute top-8 left-10 z-10 inline-flex items-center gap-3 bg-white/90 backdrop-blur px-4 py-2.5 rounded-2xl shadow-sm border border-brand-200">
+          <img src="/static/assets/brand/sisfo-hub-logo.png" alt="Logo SISFO Hub" class="w-8 h-8 object-contain">
+          <span class="font-extrabold text-brand-900 text-base tracking-tight">SISFO <span class="text-brand-600">Hub</span></span>
+        </div>
+
+        <!-- Kontrol Slider (Dots + Prev/Next) -->
+        <div class="absolute bottom-8 right-10 z-10 flex items-center gap-3">
+          <div class="flex items-center gap-2 mr-2">
+            <button type="button" onclick="goLoginSlide(0)" class="slider-dot w-7 h-2 rounded-full bg-white transition-all" aria-label="Slide 1"></button>
+            <button type="button" onclick="goLoginSlide(1)" class="slider-dot w-2 h-2 rounded-full bg-white/50 hover:bg-white/80 transition-all" aria-label="Slide 2"></button>
+            <button type="button" onclick="goLoginSlide(2)" class="slider-dot w-2 h-2 rounded-full bg-white/50 hover:bg-white/80 transition-all" aria-label="Slide 3"></button>
           </div>
+          <button type="button" onclick="stepLoginSlide(-1)" aria-label="Slide sebelumnya" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/35 backdrop-blur text-white flex items-center justify-center transition">
+            <i class="fa-solid fa-chevron-left text-xs"></i>
+          </button>
+          <button type="button" onclick="stepLoginSlide(1)" aria-label="Slide berikutnya" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/35 backdrop-blur text-white flex items-center justify-center transition">
+            <i class="fa-solid fa-chevron-right text-xs"></i>
+          </button>
         </div>
       </div>
 
-      <!-- Panel Kanan: Formulir Masuk -->
-      <div class="md:col-span-7 p-8 sm:p-10 bg-white">
-        <div class="mb-7">
-          <span class="inline-block text-xs font-semibold uppercase tracking-wider text-brand-600 bg-brand-50 px-3 py-1 rounded-full border border-brand-200 mb-3">
-            Portal Autentikasi
-          </span>
-          <h2 class="text-2xl font-bold text-slate-900">Masuk ke Akun Anda</h2>
-          <p class="text-sm text-slate-500 mt-1">Gunakan email dan kata sandi sekolah yang terdaftar.</p>
-        </div>
-
-        {% if error_msg %}
-        <div class="mb-5 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700 flex items-start gap-2.5">
-          <i class="fa-solid fa-circle-exclamation mt-0.5 text-brand-600"></i>
-          <span>{{ error_msg }}</span>
-        </div>
-        {% endif %}
-
-        <form method="post" action="/login" class="space-y-5" autocomplete="on">
-          <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token if request and request.state and request.state.csrf_token else '' }}">
-          <!-- Honeypot Anti-Spam -->
-          <div class="hp-field" aria-hidden="true">
-            <label for="website_hp">Website</label>
-            <input type="text" id="website_hp" name="website_hp" tabindex="-1" autocomplete="off">
-          </div>
-
-          <div>
-            <label for="email" class="block text-sm font-semibold text-slate-700 mb-1.5">Alamat Email</label>
-            <div class="relative">
-              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
-                <i class="fa-solid fa-envelope text-sm"></i>
-              </span>
-              <input
-                type="email"
-                id="email"
-                name="email"
-                value="{{ email|default('') }}"
-                required
-                placeholder="nama@sekolah.sch.id"
-                class="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-100 transition"
-              >
+      <!-- SISI KANAN: FORM LOGIN SPA -->
+      <div class="lg:col-span-5 flex flex-col justify-center px-6 sm:px-12 xl:px-16 py-10 bg-white">
+        <div class="max-w-md w-full mx-auto">
+          <!-- Logo & Judul -->
+          <div class="mb-8">
+            <div class="flex items-center gap-3 mb-6">
+              <img src="/static/assets/brand/sisfo-hub-logo.png" alt="Logo SISFO Hub" class="w-11 h-11 object-contain">
+              <div>
+                <div class="text-xl font-extrabold text-slate-900 leading-none">SISFO <span class="text-brand-600">Hub</span></div>
+                <div class="text-xs text-slate-400 mt-1">Sistem Informasi Sekolah Terpadu</div>
+              </div>
             </div>
+            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Masuk ke Akun Anda</h1>
+            <p class="text-sm text-slate-500 mt-1.5">Silakan masukkan email dan kata sandi yang terdaftar.</p>
           </div>
 
-          <div>
-            <label for="password" class="block text-sm font-semibold text-slate-700 mb-1.5">Kata Sandi</label>
-            <div class="relative">
-              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
-                <i class="fa-solid fa-lock text-sm"></i>
-              </span>
-              <input
-                type="password"
-                id="password"
-                name="password"
-                required
-                placeholder="Masukkan kata sandi"
-                class="w-full pl-10 pr-11 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-100 transition"
-              >
-              <button
-                type="button"
-                id="togglePwdBtn"
-                aria-label="Tampilkan atau sembunyikan kata sandi"
-                class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-brand-600"
-              >
-                <i class="fa-solid fa-eye text-sm"></i>
-              </button>
+          <div id="loginErrorBox" class="{% if not error_msg %}hidden{% endif %} mb-5 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700 flex items-start gap-2.5">
+            <i class="fa-solid fa-circle-exclamation mt-0.5 text-rose-600"></i>
+            <span id="loginErrorText">{{ error_msg|default('') }}</span>
+          </div>
+
+          <form id="spaLoginForm" method="post" action="/login" onsubmit="submitLoginSPA(event)" class="space-y-4" autocomplete="on">
+            <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token if request and request.state and request.state.csrf_token else '' }}">
+            <input type="hidden" id="loginCaptchaToken" name="captcha_token" value="{{ captcha_token|default('') }}">
+            <!-- Honeypot Anti-Spam -->
+            <div class="hp-field" aria-hidden="true">
+              <label for="website_hp">Website</label>
+              <input type="text" id="website_hp" name="website_hp" tabindex="-1" autocomplete="off">
             </div>
+
+            <div>
+              <label for="email" class="block text-sm font-semibold text-slate-700 mb-1.5">Alamat Email</label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                  <i class="fa-solid fa-envelope text-sm"></i>
+                </span>
+                <input
+                  type="email"
+                  id="email"
+                  name="email"
+                  value="{{ email|default('') }}"
+                  required
+                  placeholder="nama@sekolah.sch.id"
+                  class="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-100 transition"
+                >
+              </div>
+            </div>
+
+            <div>
+              <label for="password" class="block text-sm font-semibold text-slate-700 mb-1.5">Kata Sandi</label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                  <i class="fa-solid fa-lock text-sm"></i>
+                </span>
+                <input
+                  type="password"
+                  id="password"
+                  name="password"
+                  required
+                  placeholder="Masukkan kata sandi"
+                  class="w-full pl-10 pr-11 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-100 transition"
+                >
+                <button
+                  type="button"
+                  id="togglePwdBtn"
+                  aria-label="Tampilkan atau sembunyikan kata sandi"
+                  class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-brand-600"
+                >
+                  <i class="fa-solid fa-eye text-sm"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Verifikasi CAPTCHA -->
+            <div class="p-3.5 rounded-2xl bg-brand-50 border border-brand-200 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <label for="loginCaptchaAnswer" class="text-xs font-semibold text-brand-800 flex items-center gap-1.5">
+                  <i class="fa-solid fa-shield-halved text-brand-600"></i> Verifikasi Keamanan (CAPTCHA)
+                </label>
+                <button type="button" onclick="refreshLoginCaptcha()" class="text-xs font-semibold text-brand-700 hover:text-brand-900 inline-flex items-center gap-1">
+                  <i id="captchaRefreshIcon" class="fa-solid fa-arrows-rotate text-[11px]"></i> Muat Ulang
+                </button>
+              </div>
+              <div class="flex items-center gap-3">
+                <img id="loginCaptchaImg" src="{{ captcha_svg|default('') }}" alt="Kode CAPTCHA" class="h-[50px] rounded-xl border border-brand-200 bg-brand-100 shrink-0 select-none">
+                <input
+                  type="text"
+                  id="loginCaptchaAnswer"
+                  name="captcha_answer"
+                  required
+                  maxlength="8"
+                  autocomplete="off"
+                  placeholder="Ketik kode"
+                  class="w-full px-3.5 py-2.5 text-sm font-mono font-bold tracking-widest uppercase bg-white border border-brand-300 rounded-xl focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-100 transition"
+                >
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              id="btnLoginSubmit"
+              data-no-loading="true"
+              class="w-full py-3 px-5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-md shadow-brand-600/20 flex items-center justify-center gap-2 transition mt-2"
+            >
+              <i class="fa-solid fa-right-to-bracket"></i>
+              <span>Masuk ke SISFO Hub</span>
+            </button>
+          </form>
+
+          <div class="mt-7 pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-sm">
+            <span class="text-slate-500">Sekolah Anda belum terdaftar?</span>
+            <a href="/register" class="font-semibold text-brand-600 hover:text-brand-800 inline-flex items-center gap-1.5">
+              <span>Daftarkan Sekolah</span>
+              <i class="fa-solid fa-arrow-right text-xs"></i>
+            </a>
           </div>
 
-          <button
-            type="submit"
-            data-loading-text="Memvalidasi login..."
-            class="w-full py-3 px-5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-md shadow-brand-600/20 flex items-center justify-center gap-2 transition"
-          >
-            <i class="fa-solid fa-right-to-bracket"></i>
-            <span>Masuk ke Sistem</span>
-          </button>
-        </form>
-
-        <div class="mt-7 pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-sm">
-          <span class="text-slate-500">Sekolah Anda belum terdaftar?</span>
-          <a href="/register" class="font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1.5">
-            <span>Daftarkan Sekolah</span>
-            <i class="fa-solid fa-arrow-right text-xs"></i>
-          </a>
+          <p class="text-center text-xs text-slate-400 mt-8">
+            &copy; 2026 SISFO Hub
+          </p>
         </div>
       </div>
     </div>
 
-    <p class="text-center text-xs text-slate-400 mt-6">
-      &copy; 2026 PresensiPintar SMP &bull; Keamanan Berlapis ISO/IEC 27001:2022
-    </p>
-
     <script src="/static/js/app-ui.js"></script>
     <script>
+      // Toggle Password
       document.getElementById("togglePwdBtn")?.addEventListener("click", function () {
         const input = document.getElementById("password");
         const icon = this.querySelector("i");
@@ -174,6 +243,93 @@
           icon.classList.replace("fa-eye-slash", "fa-eye");
         }
       });
+
+      // Image Slider Kiri (Auto + Manual)
+      let currentSlideIdx = 0;
+      const slides = document.querySelectorAll(".login-slide");
+      const dots = document.querySelectorAll(".slider-dot");
+      let sliderTimer = null;
+
+      function goLoginSlide(idx) {
+        if (!slides.length) return;
+        currentSlideIdx = (idx + slides.length) % slides.length;
+        slides.forEach((el, i) => {
+          const active = i === currentSlideIdx;
+          el.classList.toggle("opacity-100", active);
+          el.classList.toggle("opacity-0", !active);
+          el.classList.toggle("pointer-events-none", !active);
+        });
+        dots.forEach((dot, i) => {
+          const active = i === currentSlideIdx;
+          dot.classList.toggle("w-7", active);
+          dot.classList.toggle("w-2", !active);
+          dot.classList.toggle("bg-white", active);
+          dot.classList.toggle("bg-white/50", !active);
+        });
+      }
+
+      function stepLoginSlide(delta) {
+        goLoginSlide(currentSlideIdx + delta);
+        restartSliderTimer();
+      }
+
+      function restartSliderTimer() {
+        clearInterval(sliderTimer);
+        sliderTimer = setInterval(() => goLoginSlide(currentSlideIdx + 1), 5200);
+      }
+      restartSliderTimer();
+
+      // Refresh CAPTCHA via SPA
+      async function refreshLoginCaptcha() {
+        const icon = document.getElementById("captchaRefreshIcon");
+        icon?.classList.add("fa-spin");
+        try {
+          const res = await fetch("/auth/captcha");
+          const data = await res.json();
+          if (data.ok) {
+            document.getElementById("loginCaptchaToken").value = data.token;
+            document.getElementById("loginCaptchaImg").src = data.svg_data_url;
+            document.getElementById("loginCaptchaAnswer").value = "";
+          }
+        } finally {
+          icon?.classList.remove("fa-spin");
+        }
+      }
+
+      // Login SPA (Tanpa Reload Page)
+      async function submitLoginSPA(e) {
+        e.preventDefault();
+        const btn = document.getElementById("btnLoginSubmit");
+        const errBox = document.getElementById("loginErrorBox");
+        const errText = document.getElementById("loginErrorText");
+        errBox.classList.add("hidden");
+        window.AppLoading.start(btn, "Memvalidasi login...");
+
+        try {
+          const resp = await fetch("/login", {
+            method: "POST",
+            headers: { "X-Requested-With": "fetch" },
+            body: new FormData(e.target),
+          });
+          const data = await resp.json();
+          if (resp.ok && data.ok) {
+            window.AppToast.show(data.message || "Login berhasil!", "success");
+            setTimeout(() => {
+              window.location.href = data.redirect || "/dashboard";
+            }, 450);
+          } else {
+            const msg = data.message || "Email, kata sandi, atau kode CAPTCHA tidak sesuai.";
+            errText.textContent = msg;
+            errBox.classList.remove("hidden");
+            window.AppToast.show(msg, "error");
+            await refreshLoginCaptcha();
+            window.AppLoading.stop(btn);
+          }
+        } catch (err) {
+          window.AppToast.show("Gagal terhubung ke server. Coba lagi.", "error");
+          window.AppLoading.stop(btn);
+        }
+      }
     </script>
   </body>
 </html>

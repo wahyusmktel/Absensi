@@ -3,9 +3,10 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="PresensiPintar SMP - Sistem Informasi Absensi & Akademik Sekolah">
+    <meta name="description" content="SISFO Hub - Sistem Informasi Sekolah & Presensi Terpadu">
     <meta name="csrf-token" content="{{ request.state.csrf_token if request and request.state and request.state.csrf_token else '' }}">
-    <title>{% block title %}PresensiPintar SMP{% endblock %}</title>
+    <title>{% block title %}SISFO Hub{% endblock %}</title>
+    <link rel="icon" type="image/png" href="/static/assets/brand/sisfo-hub-logo.png">
 
     <!-- Font Standar Bersih (Inter) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -23,16 +24,16 @@
             },
             colors: {
               brand: {
-                50: '#fff1f2',
-                100: '#ffe4e6',
-                200: '#fecdd3',
-                300: '#fda4af',
-                400: '#fb7185',
-                500: '#f43f5e',
-                600: '#e11d48',
-                700: '#be123c',
-                800: '#9f1239',
-                900: '#881337',
+                50: '#F4F9F0',
+                100: '#E6F2DD',
+                200: '#CBE3CD',
+                300: '#B1D3B9',
+                400: '#88BDA4',
+                500: '#76A795',
+                600: '#659287',
+                700: '#517A70',
+                800: '#3F6259',
+                900: '#2E4A43',
               },
             },
           },
@@ -46,11 +47,13 @@
     <!-- SweetAlert2 (Dialog Konfirmasi & Toast) -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-    <!-- Stylesheet Sistem Desain PresensiPintar -->
+    <!-- Stylesheet Sistem Desain SISFO Hub -->
     <link rel="stylesheet" href="/static/css/app-tailwind.css">
     {% block extra_css %}{% endblock %}
   </head>
-  <body class="bg-slate-50 text-slate-800 antialiased">
+  <body class="bg-brand-50 text-slate-800 antialiased">
+    <!-- Bar Progress Navigasi SPA -->
+    <div id="spaTopProgressBar"></div>
     {# Flash Toast tersembunyi untuk dibaca oleh app-ui.js #}
     {% set _ft = request.state.flash_toast if (request and request.state and request.state.flash_toast) else none %}
     {% if _ft %}
@@ -69,13 +72,11 @@
       <aside id="appSidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
         <!-- Brand Header -->
         <div class="h-16 px-5 flex items-center justify-between border-b border-slate-100">
-          <a href="/dashboard" class="flex items-center gap-2.5 text-slate-900 font-bold text-lg tracking-tight">
-            <span class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
-              <i class="fa-solid fa-graduation-cap text-base"></i>
-            </span>
-            <span>Presensi<span class="text-brand-600">Pintar</span></span>
+          <a href="/dashboard" class="flex items-center gap-2.5 text-slate-900 font-extrabold text-lg tracking-tight">
+            <img src="/static/assets/brand/sisfo-hub-logo.png" alt="Logo SISFO Hub" class="w-9 h-9 object-contain">
+            <span>SISFO <span class="text-brand-600">Hub</span></span>
           </a>
-          <button id="sidebarCloseBtn" type="button" class="lg:hidden w-8 h-8 rounded-lg text-slate-500 hover:bg-rose-50 hover:text-brand-600 flex items-center justify-center">
+          <button id="sidebarCloseBtn" type="button" class="lg:hidden w-8 h-8 rounded-lg text-slate-500 hover:bg-brand-50 hover:text-brand-600 flex items-center justify-center">
             <i class="fa-solid fa-xmark"></i>
           </button>
         </div>
@@ -186,7 +187,7 @@
             <nav aria-label="breadcrumb" class="hidden sm:flex items-center text-sm text-slate-500 gap-2 truncate">
               <a href="/dashboard" class="hover:text-brand-600 font-medium">Beranda</a>
               <i class="fa-solid fa-chevron-right text-[10px] text-slate-300"></i>
-              <ol class="flex items-center gap-2 font-semibold text-slate-800 list-none m-0 p-0">
+              <ol id="spaBreadcrumb" class="flex items-center gap-2 font-semibold text-slate-800 list-none m-0 p-0">
                 {% block breadcrumb %}
                 <li>Dashboard</li>
                 {% endblock %}
@@ -219,18 +220,18 @@
           </div>
         </header>
 
-        <!-- AREA KONTEN HALAMAN -->
-        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+        <!-- AREA KONTEN HALAMAN (SPA TARGET) -->
+        <main id="spaMainContent" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
           {% block content %}{% endblock %}
         </main>
 
         <!-- FOOTER -->
         <footer id="appFooter" class="bg-white border-t border-slate-200 px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
           <div>
-            &copy; {{ current_year|default(2026) }} <strong class="text-slate-700">PresensiPintar SMP</strong> — Sistem Informasi Presensi Terpadu.
+            &copy; {{ current_year|default(2026) }} <strong class="text-slate-700">SISFO Hub</strong> — Sistem Informasi Sekolah Terpadu.
           </div>
           <div class="flex items-center gap-3">
-            <span class="inline-flex items-center gap-1 text-emerald-600 font-medium">
+            <span class="inline-flex items-center gap-1 text-brand-700 font-medium">
               <i class="fa-solid fa-circle-check text-[10px]"></i> Terproteksi ISO/IEC 27001
             </span>
           </div>

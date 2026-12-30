@@ -1,18 +1,33 @@
 /*
- * PresensiPintar SMP — Tailwind Soft Light Design System (Putih & Merah Cerah)
- * Bebas CoreUI/Bootstrap. Tipografi bersih (Inter / system-ui), modal interaktif draggable & maximizable.
+ * SISFO Hub — Tailwind Soft Light Design System (Putih & Sage Teal Pastel)
+ * Palet Resmi: #659287, #88BDA4, #B1D3B9, #E6F2DD
  */
 
 :root {
-  --brand-primary: #e11d48;
-  --brand-primary-hover: #be123c;
-  --brand-soft: #fff1f2;
-  --brand-border: #fecdd3;
-  --surface-bg: #f8fafc;
+  --brand-primary: #659287;
+  --brand-primary-hover: #517a70;
+  --brand-secondary: #88bda4;
+  --brand-soft: #e6f2dd;
+  --brand-border: #b1d3b9;
+  --surface-bg: #f7faf5;
   --surface-card: #ffffff;
   --text-main: #0f172a;
   --text-muted: #64748b;
-  --border-subtle: #e2e8f0;
+  --border-subtle: #dbe7df;
+}
+
+/* SPA Top Navigation Progress Bar */
+#spaTopProgressBar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0%;
+  background: linear-gradient(90deg, #88bda4, #659287, #3f6259);
+  z-index: 9999;
+  transition: width 0.25s ease, opacity 0.25s ease;
+  opacity: 0;
+  pointer-events: none;
 }
 
 html, body {
@@ -170,9 +185,9 @@ html, body {
 }
 
 .app-modal-icon-btn:hover {
-  background: #fff1f2;
-  color: #e11d48;
-  border-color: #fecdd3;
+  background: #e6f2dd;
+  color: #517a70;
+  border-color: #b1d3b9;
 }
 
 .app-modal-body,
@@ -237,8 +252,8 @@ html, body {
 .pp-input:focus,
 .form-control:focus,
 .form-select:focus {
-  border-color: #e11d48;
-  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
+  border-color: #659287;
+  box-shadow: 0 0 0 3px rgba(101, 146, 135, 0.18);
 }
 
 .form-label {
@@ -273,25 +288,33 @@ html, body {
   padding: 0.7rem 1.25rem;
   font-size: 0.9375rem;
 }
-.btn-primary,
-.btn-danger {
-  background-color: #e11d48;
+.btn-primary {
+  background-color: #659287;
   color: #ffffff;
-  border-color: #e11d48;
+  border-color: #659287;
 }
-.btn-primary:hover,
+.btn-primary:hover {
+  background-color: #517a70;
+  border-color: #517a70;
+  color: #ffffff;
+}
+.btn-danger {
+  background-color: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+}
 .btn-danger:hover {
-  background-color: #be123c;
-  border-color: #be123c;
+  background-color: #b91c1c;
+  border-color: #b91c1c;
   color: #ffffff;
 }
 .btn-success {
-  background-color: #059669;
+  background-color: #659287;
   color: #ffffff;
-  border-color: #059669;
+  border-color: #659287;
 }
 .btn-success:hover {
-  background-color: #047857;
+  background-color: #517a70;
   color: #ffffff;
 }
 .btn-secondary,
@@ -302,18 +325,18 @@ html, body {
 }
 .btn-secondary:hover,
 .btn-light:hover {
-  background-color: #f8fafc;
-  border-color: #94a3b8;
+  background-color: #f7faf5;
+  border-color: #b1d3b9;
   color: #0f172a;
 }
 .btn-outline-primary {
   background-color: #ffffff;
-  color: #e11d48;
-  border-color: #fda4af;
+  color: #517a70;
+  border-color: #b1d3b9;
 }
 .btn-outline-primary:hover {
-  background-color: #fff1f2;
-  border-color: #e11d48;
+  background-color: #e6f2dd;
+  border-color: #659287;
 }
 .btn-outline-danger {
   background-color: #ffffff;
@@ -370,7 +393,7 @@ html, body {
   vertical-align: middle;
 }
 .table tbody tr:hover {
-  background-color: #fff1f2;
+  background-color: #f4f9f0;
 }
 .table-responsive {
   width: 100%;
@@ -387,13 +410,13 @@ html, body {
   font-weight: 600;
   border-radius: 9999px;
 }
-.bg-primary { background-color: #e11d48 !important; color: #ffffff !important; }
+.bg-primary { background-color: #659287 !important; color: #ffffff !important; }
 .bg-danger { background-color: #dc2626 !important; color: #ffffff !important; }
-.bg-success { background-color: #059669 !important; color: #ffffff !important; }
+.bg-success { background-color: #659287 !important; color: #ffffff !important; }
 .bg-warning { background-color: #d97706 !important; color: #ffffff !important; }
 .bg-info { background-color: #0284c7 !important; color: #ffffff !important; }
 .bg-secondary { background-color: #64748b !important; color: #ffffff !important; }
-.bg-primary-subtle { background-color: #fff1f2 !important; color: #be123c !important; }
+.bg-primary-subtle { background-color: #e6f2dd !important; color: #3f6259 !important; }
 .bg-danger-subtle { background-color: #fef2f2 !important; color: #b91c1c !important; }
 .bg-success-subtle { background-color: #ecfdf5 !important; color: #047857 !important; }
 .bg-warning-subtle { background-color: #fffbeb !important; color: #b45309 !important; }
@@ -456,14 +479,14 @@ html, body {
   transition: all 0.15s ease;
 }
 .page-item .page-link:hover {
-  background-color: #fff1f2;
-  color: #e11d48;
-  border-color: #fecdd3;
+  background-color: #e6f2dd;
+  color: #517a70;
+  border-color: #b1d3b9;
 }
 .page-item.active .page-link {
-  background-color: #e11d48;
+  background-color: #659287;
   color: #ffffff;
-  border-color: #e11d48;
+  border-color: #659287;
 }
 .page-item.disabled .page-link {
   opacity: 0.45;
@@ -526,7 +549,7 @@ html, body {
 .text-end { text-align: right !important; }
 .text-muted, .text-secondary, .text-body-secondary { color: #64748b !important; }
 .text-danger { color: #dc2626 !important; }
-.text-primary { color: #e11d48 !important; }
+.text-primary { color: #659287 !important; }
 .text-success { color: #059669 !important; }
 .text-white { color: #ffffff !important; }
 .fw-bold { font-weight: 700 !important; }

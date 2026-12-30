@@ -14,8 +14,8 @@ class Settings(BaseSettings):
     """
     # Environment info
     ENV_MODE: str = "development"
-    APP_NAME: str = "PresensiPintar"
-    APP_DESCRIPTION: str = "Sistem Informasi Absensi Sekolah Menengah Pertama"
+    APP_NAME: str = "SISFO Hub"
+    APP_DESCRIPTION: str = "Sistem Informasi Sekolah & Presensi Terpadu"
     APP_VERSION: str = "1.0.0"
     DEBUG: bool = True
 

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 900" width="800" height="900">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E6F2DD"/>
+      <stop offset="55%" stop-color="#B1D3B9"/>
+      <stop offset="100%" stop-color="#659287"/>
+    </linearGradient>
+    <linearGradient id="card1" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#F7FAF5" stop-opacity="0.92"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="900" fill="url(#bg1)"/>
+  <circle cx="140" cy="140" r="180" fill="#FFFFFF" opacity="0.18"/>
+  <circle cx="690" cy="760" r="220" fill="#3F6259" opacity="0.15"/>
+  <!-- Ilustrasi Gedung Sekolah Modern -->
+  <g transform="translate(110, 175)">
+    <rect x="0" y="0" width="580" height="390" rx="28" fill="url(#card1)" stroke="#B1D3B9" stroke-width="2"/>
+    <!-- Atap & Bangunan Utama -->
+    <polygon points="290,55 110,155 470,155" fill="#659287"/>
+    <rect x="135" y="155" width="310" height="175" rx="8" fill="#E6F2DD" stroke="#88BDA4" stroke-width="2"/>
+    <!-- Pintu Utama -->
+    <rect x="255" y="235" width="70" height="95" rx="8" fill="#659287"/>
+    <circle cx="312" cy="285" r="4" fill="#E6F2DD"/>
+    <!-- Jendela -->
+    <rect x="165" y="185" width="58" height="44" rx="6" fill="#88BDA4"/>
+    <rect x="357" y="185" width="58" height="44" rx="6" fill="#88BDA4"/>
+    <rect x="165" y="250" width="58" height="44" rx="6" fill="#B1D3B9"/>
+    <rect x="357" y="250" width="58" height="44" rx="6" fill="#B1D3B9"/>
+    <!-- Tiang Bendera & Pohon -->
+    <rect x="92" y="140" width="6" height="190" rx="3" fill="#659287"/>
+    <rect x="98" y="145" width="44" height="15" fill="#DC2626" opacity="0.85"/>
+    <rect x="98" y="160" width="44" height="15" fill="#FFFFFF"/>
+    <circle cx="495" cy="260" r="36" fill="#88BDA4"/>
+    <rect x="490" y="290" width="10" height="40" rx="4" fill="#517A70"/>
+    <!-- Jalur Halaman -->
+    <rect x="65" y="330" width="450" height="14" rx="7" fill="#B1D3B9"/>
+  </g>
+</svg>

@@ -1,6 +1,6 @@
-# Standar Pengembangan & Keamanan — PresensiPintar SMP
+# Standar Pengembangan & Keamanan — SISFO Hub
 
-Dokumen ini menyimpan 20 kriteria wajib pengembangan aplikasi **PresensiPintar SMP** (juga terdaftar otomatis di [.agents/rules/project-standards.md](file:///c:/Projects/aplikasi-absensi-untuk-smp/.agents/rules/project-standards.md)):
+Dokumen ini menyimpan kriteria wajib pengembangan aplikasi **SISFO Hub** (juga terdaftar otomatis di [.agents/rules/project-standards.md](file:///c:/Projects/aplikasi-absensi-untuk-smp/.agents/rules/project-standards.md)):
 
 1. **Audit Kolom Pengguna**: Semua tabel dan fitur menggunakan `created_by` dan `updated_by` (serta `created_at`, `updated_at`).
 2. **UUIDv7 (RFC 9562)**: Semua `id` menggunakan UUID versi terbaru (UUIDv7 berbasis CSPRNG + timestamp) yang aman, anti-enumerasi, dan terurut.
@@ -16,7 +16,7 @@ Dokumen ini menyimpan 20 kriteria wajib pengembangan aplikasi **PresensiPintar S
 12. **Modal Interaktif**: Modal dapat digeser (drag), di-maximize/restore, dan hanya bisa ditutup lewat tombol `X` atau tombol `Tutup`/`Batal`.
 13. **Tailwind CSS**: Seluruh tampilan web menggunakan Tailwind CSS (melepas CoreUI/Bootstrap).
 14. **Ikon Manusiawi**: Menggunakan ikon fungsional standar (Font Awesome), menghindari ikon AI dan tampilan generik AI loop.
-15. **Tema Soft Light**: Warna utama **Putih**, warna kedua **Merah Cerah**.
+15. **Tema Soft Light Sage Teal**: Warna utama **Putih**, palet brand **Teal/Sage/Cream** (`#659287`, `#88BDA4`, `#B1D3B9`, `#E6F2DD`), model **SPA** tanpa reload halaman, dan **CAPTCHA** pada login & registrasi tahap akhir.
 16. **Font Standar**: Font sans-serif standar yang bersih dan mudah dibaca (`Inter` / system-ui).
 17. **Export Excel Profesional**: Dilengkapi kop sekolah, ringkasan data, AutoFilter aktif, Freeze Panes, styling rapi, dan lebar kolom otomatis.
 18. **Animasi Loading Tombol**: Setiap tombol aksi menampilkan animasi loading spinner setelah diklik (login, simpan, update, hapus).

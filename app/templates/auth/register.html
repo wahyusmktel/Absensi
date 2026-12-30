@@ -4,8 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ request.state.csrf_token if request and request.state and request.state.csrf_token else '' }}">
-    <title>Registrasi Sekolah - PresensiPintar SMP</title>
+    <title>Registrasi Sekolah - SISFO Hub</title>
 
+    <link rel="icon" type="image/png" href="/static/assets/brand/sisfo-hub-logo.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -17,8 +18,16 @@
             fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
             colors: {
               brand: {
-                50: '#fff1f2', 100: '#ffe4e6', 200: '#fecdd3',
-                500: '#f43f5e', 600: '#e11d48', 700: '#be123c',
+                50: '#F4F9F0',
+                100: '#E6F2DD',
+                200: '#CBE3CD',
+                300: '#B1D3B9',
+                400: '#88BDA4',
+                500: '#76A795',
+                600: '#659287',
+                700: '#517A70',
+                800: '#3F6259',
+                900: '#2E4A43',
               },
             },
           },
@@ -28,122 +37,692 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link rel="stylesheet" href="/static/css/app-tailwind.css">
+    <style>
+      .wizard-step-panel {
+        animation: fadeSlideIn 0.3s ease-out;
+      }
+      @keyframes fadeSlideIn {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+    </style>
   </head>
-  <body class="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
+  <body class="min-h-screen bg-brand-50 text-slate-800 antialiased">
     {% if error_msg is defined and error_msg %}
     <div id="serverFlashToast" class="hidden" data-message="{{ error_msg }}" data-category="error"></div>
     {% endif %}
 
-    <div class="max-w-3xl mx-auto">
-      <div class="text-center mb-6">
-        <a href="/login" class="inline-flex items-center gap-2.5 text-slate-900 font-extrabold text-xl">
-          <span class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
-            <i class="fa-solid fa-graduation-cap"></i>
-          </span>
-          <span>Presensi<span class="text-brand-600">Pintar</span> SMP</span>
-        </a>
-        <p class="text-sm text-slate-500 mt-1.5">Pendaftaran Institusi Sekolah & Akun Operator Sekolah</p>
-      </div>
+    <!-- Fullpage Soft & Smooth Wizard Layout -->
+    <div class="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12">
+      <!-- PANEL KIRI: STEPPER WIZARD & IDENTITAS SISFO HUB -->
+      <aside class="lg:col-span-4 bg-gradient-to-b from-brand-700 via-brand-600 to-brand-700 text-white p-8 sm:p-10 flex flex-col justify-between">
+        <div>
+          <!-- Brand Logo -->
+          <a href="/login" class="inline-flex items-center gap-3 mb-10">
+            <span class="w-11 h-11 rounded-2xl bg-white p-1.5 flex items-center justify-center shadow-sm">
+              <img src="/static/assets/brand/sisfo-hub-logo.png" alt="Logo SISFO Hub" class="w-full h-full object-contain">
+            </span>
+            <div>
+              <div class="text-xl font-extrabold leading-none tracking-tight">SISFO Hub</div>
+              <div class="text-xs text-brand-100 mt-1">Pendaftaran Sekolah Baru</div>
+            </div>
+          </a>
 
-      <div class="bg-white rounded-3xl shadow-xl shadow-slate-200/60 border border-slate-200 overflow-hidden">
-        <div class="bg-brand-600 px-8 py-5 text-white flex items-center justify-between">
-          <div>
-            <h1 class="text-lg font-bold">Formulir Registrasi Sekolah Baru</h1>
-            <p class="text-xs text-rose-100 mt-0.5">Lengkapi profil sekolah SMP dan data akun operator pengelola.</p>
-          </div>
-          <i class="fa-solid fa-school text-2xl text-rose-200"></i>
+          <h1 class="text-2xl font-extrabold leading-snug mb-2">Daftarkan Sekolah Anda dalam 2 Langkah</h1>
+          <p class="text-sm text-brand-100 leading-relaxed mb-8">
+            Cukup masukkan NPSN sekolah, data identitas sekolah akan terisi otomatis dari basis data nasional.
+          </p>
+
+          <!-- Vertical Wizard Stepper -->
+          <ol class="space-y-5">
+            <li id="stepper1" class="flex items-start gap-3.5 transition-opacity">
+              <span id="stepBadge1" class="w-8 h-8 rounded-full bg-white text-brand-700 font-extrabold text-sm flex items-center justify-center shrink-0 shadow-sm">1</span>
+              <div>
+                <div class="font-bold text-sm">Verifikasi NPSN Sekolah</div>
+                <div class="text-xs text-brand-100 mt-0.5">Cari NPSN &amp; konfirmasi identitas sekolah</div>
+              </div>
+            </li>
+            <li id="stepper2" class="flex items-start gap-3.5 opacity-60 transition-opacity">
+              <span id="stepBadge2" class="w-8 h-8 rounded-full bg-white/20 text-white font-bold text-sm flex items-center justify-center shrink-0 border border-white/30">2</span>
+              <div>
+                <div class="font-bold text-sm">Akun Operator Sekolah</div>
+                <div class="text-xs text-brand-100 mt-0.5">Lengkapi data operator, sandi kuat &amp; CAPTCHA</div>
+              </div>
+            </li>
+            <li id="stepper3" class="flex items-start gap-3.5 opacity-60 transition-opacity">
+              <span id="stepBadge3" class="w-8 h-8 rounded-full bg-white/20 text-white font-bold text-sm flex items-center justify-center shrink-0 border border-white/30">3</span>
+              <div>
+                <div class="font-bold text-sm">Resume Pendaftaran</div>
+                <div class="text-xs text-brand-100 mt-0.5">Konfirmasi pendaftaran berhasil &amp; menuju login</div>
+              </div>
+            </li>
+          </ol>
         </div>
 
-        <form method="post" action="/register" class="p-8 space-y-7">
-          <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token if request and request.state and request.state.csrf_token else '' }}">
-          <div class="hp-field" aria-hidden="true">
-            <input type="text" name="website_hp" tabindex="-1" autocomplete="off">
+        <div class="mt-10 pt-6 border-t border-white/15 flex items-center justify-between text-xs text-brand-100">
+          <span id="draftStatusLabel" class="inline-flex items-center gap-1.5">
+            <i class="fa-solid fa-cloud-check"></i> Draft tersimpan otomatis
+          </span>
+          <a href="/login" class="font-semibold text-white hover:underline">Sudah punya akun? Masuk</a>
+        </div>
+      </aside>
+
+      <!-- PANEL KANAN: KONTEN FORMULIR WIZARD -->
+      <main class="lg:col-span-8 flex flex-col justify-center px-6 sm:px-12 lg:px-16 py-10 bg-white">
+        <div class="max-w-2xl w-full mx-auto">
+          <!-- Info Auto-Save Draft -->
+          <div id="draftRestoredBanner" class="hidden mb-5 rounded-xl bg-brand-100/80 border border-brand-300 px-4 py-2.5 text-xs text-brand-900 flex items-center justify-between gap-3">
+            <span><i class="fa-solid fa-clock-rotate-left mr-1.5 text-brand-700"></i>Isian sebelumnya dipulihkan otomatis agar Anda tidak perlu mengulang dari awal.</span>
+            <button type="button" onclick="clearWizardDraft(true)" class="font-bold text-brand-700 hover:underline shrink-0">Reset Draft</button>
           </div>
 
-          {% if error_msg %}
-          <div class="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700 flex items-center gap-2.5">
-            <i class="fa-solid fa-circle-exclamation text-brand-600"></i>
-            <span>{{ error_msg }}</span>
-          </div>
-          {% endif %}
+          <!-- ========================================================= -->
+          <!-- LANGKAH 1: INPUT NPSN & IDENTITAS SEKOLAH READONLY        -->
+          <!-- ========================================================= -->
+          <section id="wizardPanel1" class="wizard-step-panel space-y-6">
+            <div>
+              <span class="inline-block text-xs font-bold uppercase tracking-wider text-brand-700 bg-brand-100 px-3 py-1 rounded-full mb-2">
+                Langkah 1 dari 2
+              </span>
+              <h2 class="text-2xl font-extrabold text-slate-900">Cari Sekolah Berdasarkan NPSN</h2>
+              <p class="text-sm text-slate-500 mt-1">Masukkan 8 digit NPSN sekolah Anda untuk memuat identitas sekolah secara otomatis.</p>
+            </div>
 
-          <!-- Bagian 1: Identitas Sekolah -->
-          <div>
-            <h2 class="text-sm font-bold uppercase tracking-wider text-brand-600 mb-4 flex items-center gap-2">
-              <i class="fa-solid fa-building"></i> 1. Identitas Sekolah
-            </h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label class="form-label">NPSN Sekolah <span class="text-brand-600">*</span></label>
-                <input type="text" name="school_npsn" required value="{{ form.school_npsn|default('') }}" placeholder="Contoh: 20100123" class="pp-input">
+            <!-- Input NPSN -->
+            <div class="p-5 rounded-2xl bg-brand-50 border border-brand-200 space-y-3">
+              <label for="inputNpsn" class="block text-sm font-semibold text-slate-800">NPSN Sekolah <span class="text-rose-600">*</span></label>
+              <div class="flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                  <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-brand-600">
+                    <i class="fa-solid fa-hashtag text-sm"></i>
+                  </span>
+                  <input
+                    type="text"
+                    id="inputNpsn"
+                    maxlength="12"
+                    inputmode="numeric"
+                    placeholder="Contoh: 10804852"
+                    onkeydown="if(event.key==='Enter'){event.preventDefault(); lookupSchoolByNpsn();}"
+                    class="w-full pl-9 pr-4 py-3 text-base font-mono font-bold tracking-wider bg-white border border-brand-300 rounded-xl focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-100 transition"
+                  >
+                </div>
+                <button
+                  type="button"
+                  id="btnLookupNpsn"
+                  onclick="lookupSchoolByNpsn()"
+                  class="px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm inline-flex items-center justify-center gap-2 transition shrink-0"
+                >
+                  <i class="fa-solid fa-magnifying-glass"></i>
+                  <span>Cek NPSN</span>
+                </button>
               </div>
-              <div>
-                <label class="form-label">Nama Sekolah <span class="text-brand-600">*</span></label>
-                <input type="text" name="school_name" required value="{{ form.school_name|default('') }}" placeholder="Contoh: SMP Negeri 1 Nusantara" class="pp-input">
+              <p id="npsnLookupHint" class="text-xs text-slate-500">Data diambil langsung dari master sekolah SISFO Hub &amp; referensi resmi Kemendikdasmen.</p>
+            </div>
+
+            <!-- Kartu Identitas Sekolah (Readonly, Muncul Otomatis Setelah NPSN Ditemukan) -->
+            <div id="schoolReadonlyCard" class="hidden rounded-2xl border border-brand-300 bg-white shadow-sm overflow-hidden">
+              <div class="px-5 py-3.5 bg-brand-100/70 border-b border-brand-200 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-brand-900 font-bold text-sm">
+                  <i class="fa-solid fa-circle-check text-brand-600"></i>
+                  <span>Identitas Sekolah Terverifikasi</span>
+                </div>
+                <span id="roAkreditasiBadge" class="px-2.5 py-0.5 rounded-full bg-white text-brand-700 text-xs font-bold border border-brand-200"></span>
               </div>
-              <div>
-                <label class="form-label">Email Resmi Sekolah</label>
-                <input type="email" name="school_email" value="{{ form.school_email|default('') }}" placeholder="info@smpn1.sch.id" class="pp-input">
-              </div>
-              <div>
-                <label class="form-label">Telepon Sekolah</label>
-                <input type="text" name="school_phone" value="{{ form.school_phone|default('') }}" placeholder="021-xxxxxxx" class="pp-input">
-              </div>
-              <div class="sm:col-span-2">
-                <label class="form-label">Alamat Lengkap</label>
-                <textarea name="school_address" rows="2" placeholder="Jl. Pendidikan No. 1..." class="pp-input">{{ form.school_address|default('') }}</textarea>
+
+              <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div>
+                  <label class="text-xs font-semibold text-slate-400 uppercase">NPSN</label>
+                  <input type="text" id="roNpsn" readonly class="mt-1 w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 font-mono font-bold text-slate-800 cursor-not-allowed">
+                </div>
+                <div>
+                  <label class="text-xs font-semibold text-slate-400 uppercase">Jenjang &amp; Status</label>
+                  <input type="text" id="roJenjangStatus" readonly class="mt-1 w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 font-semibold text-slate-800 cursor-not-allowed">
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="text-xs font-semibold text-slate-400 uppercase">Nama Satuan Pendidikan</label>
+                  <input type="text" id="roNama" readonly class="mt-1 w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 font-bold text-brand-800 cursor-not-allowed">
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="text-xs font-semibold text-slate-400 uppercase">Alamat &amp; Wilayah</label>
+                  <textarea id="roAlamat" rows="2" readonly class="mt-1 w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 cursor-not-allowed resize-none"></textarea>
+                </div>
+                <div>
+                  <label class="text-xs font-semibold text-slate-400 uppercase">Telepon Sekolah</label>
+                  <input type="text" id="roPhone" readonly class="mt-1 w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 cursor-not-allowed">
+                </div>
+                <div>
+                  <label class="text-xs font-semibold text-slate-400 uppercase">Email Sekolah</label>
+                  <input type="text" id="roEmail" readonly class="mt-1 w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 cursor-not-allowed">
+                </div>
               </div>
             </div>
-          </div>
 
-          <hr class="border-slate-100">
+            <div class="flex items-center justify-between pt-2">
+              <a href="/login" class="text-sm font-medium text-slate-500 hover:text-brand-700 inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-arrow-left text-xs"></i> Kembali ke Login
+              </a>
+              <button
+                type="button"
+                id="btnNextToStep2"
+                disabled
+                onclick="goToWizardStep(2)"
+                class="px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-45 disabled:cursor-not-allowed text-white font-semibold text-sm shadow-sm inline-flex items-center gap-2 transition"
+              >
+                <span>Lanjut ke Akun Operator</span>
+                <i class="fa-solid fa-arrow-right text-xs"></i>
+              </button>
+            </div>
+          </section>
 
-          <!-- Bagian 2: Akun Operator -->
-          <div>
-            <h2 class="text-sm font-bold uppercase tracking-wider text-brand-600 mb-4 flex items-center gap-2">
-              <i class="fa-solid fa-user-tie"></i> 2. Akun Operator Sekolah
-            </h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- ========================================================= -->
+          <!-- LANGKAH 2: AKUN OPERATOR + PASSWORD KUAT + CAPTCHA        -->
+          <!-- ========================================================= -->
+          <section id="wizardPanel2" class="wizard-step-panel hidden space-y-5">
+            <div class="flex items-start justify-between gap-4">
               <div>
-                <label class="form-label">Nama Lengkap Operator <span class="text-brand-600">*</span></label>
-                <input type="text" name="operator_name" required value="{{ form.operator_name|default('') }}" placeholder="Nama lengkap & gelar" class="pp-input">
-              </div>
-              <div>
-                <label class="form-label">NIP / NUPTK</label>
-                <input type="text" name="operator_nip" value="{{ form.operator_nip|default('') }}" placeholder="Opsional" class="pp-input">
-              </div>
-              <div>
-                <label class="form-label">Email Login Operator <span class="text-brand-600">*</span></label>
-                <input type="email" name="operator_email" required value="{{ form.operator_email|default('') }}" placeholder="operator@smpn1.sch.id" class="pp-input">
-              </div>
-              <div>
-                <label class="form-label">No. WhatsApp / HP</label>
-                <input type="text" name="operator_phone" value="{{ form.operator_phone|default('') }}" placeholder="08xxxxxxxxxx" class="pp-input">
-              </div>
-              <div class="sm:col-span-2">
-                <label class="form-label">Kata Sandi Akun <span class="text-brand-600">*</span></label>
-                <input type="password" name="operator_password" required minlength="8" placeholder="Minimal 8 karakter (kombinasi huruf & angka)" class="pp-input">
+                <span class="inline-block text-xs font-bold uppercase tracking-wider text-brand-700 bg-brand-100 px-3 py-1 rounded-full mb-2">
+                  Langkah 2 dari 2
+                </span>
+                <h2 class="text-2xl font-extrabold text-slate-900">Pendaftaran Akun Operator Sekolah</h2>
+                <p class="text-sm text-slate-500 mt-1">Akun ini akan digunakan untuk mengelola data akademik dan pengguna sekolah Anda.</p>
               </div>
             </div>
-          </div>
 
-          <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-3">
-            <a href="/login" class="text-sm font-medium text-slate-500 hover:text-brand-600 inline-flex items-center gap-1.5">
-              <i class="fa-solid fa-arrow-left text-xs"></i> Sudah punya akun? Masuk
-            </a>
-            <button
-              type="submit"
-              data-loading-text="Mendaftarkan sekolah..."
-              class="w-full sm:w-auto px-7 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-md shadow-brand-600/20 inline-flex items-center justify-center gap-2 transition"
-            >
-              <i class="fa-solid fa-check-circle"></i>
-              <span>Daftarkan Sekolah</span>
-            </button>
-          </div>
-        </form>
-      </div>
+            <!-- Ringkasan Sekolah Terpilih -->
+            <div class="p-3.5 rounded-xl bg-brand-50 border border-brand-200 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div id="step2SchoolName" class="font-bold text-sm text-brand-900 truncate"></div>
+                <div id="step2SchoolMeta" class="text-xs text-brand-700 truncate"></div>
+              </div>
+              <button type="button" onclick="goToWizardStep(1)" class="text-xs font-semibold text-brand-700 hover:underline shrink-0">
+                Ganti NPSN
+              </button>
+            </div>
+
+            <form id="spaRegisterForm" method="post" action="/register" onsubmit="submitRegisterSPA(event)" class="space-y-4">
+              <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token if request and request.state and request.state.csrf_token else '' }}">
+              <input type="hidden" id="hSchoolNpsn" name="school_npsn">
+              <input type="hidden" id="hSchoolName" name="school_name">
+              <input type="hidden" id="hSchoolAddress" name="school_address">
+              <input type="hidden" id="hSchoolPhone" name="school_phone">
+              <input type="hidden" id="hSchoolEmail" name="school_email">
+              <input type="hidden" id="regCaptchaToken" name="captcha_token" value="{{ captcha_token|default('') }}">
+              <!-- Honeypot Anti-Spam -->
+              <div class="hp-field" aria-hidden="true">
+                <input type="text" name="website_hp" tabindex="-1" autocomplete="off">
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="opName" class="form-label">Nama Lengkap Operator <span class="text-rose-600">*</span></label>
+                  <input type="text" id="opName" name="operator_name" required oninput="saveWizardDraft()" placeholder="Nama lengkap & gelar" class="pp-input">
+                </div>
+                <div>
+                  <label for="opNip" class="form-label">NIP / NUPTK <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                  <input type="text" id="opNip" name="operator_nip" oninput="saveWizardDraft()" placeholder="19xxxxxxxx" class="pp-input">
+                </div>
+                <div>
+                  <label for="opEmail" class="form-label">Email Login Operator <span class="text-rose-600">*</span></label>
+                  <input type="email" id="opEmail" name="operator_email" required oninput="saveWizardDraft()" placeholder="operator@sekolah.sch.id" class="pp-input">
+                </div>
+                <div>
+                  <label for="opPhone" class="form-label">No. WhatsApp / HP</label>
+                  <input type="text" id="opPhone" name="operator_phone" oninput="saveWizardDraft()" placeholder="08xxxxxxxxxx" class="pp-input">
+                </div>
+              </div>
+
+              <!-- Kata Sandi Berlapis + Indikator Kekuatan -->
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label for="opPassword" class="form-label">Buat Kata Sandi <span class="text-rose-600">*</span></label>
+                    <div class="relative">
+                      <input type="password" id="opPassword" name="operator_password" required minlength="8" oninput="evaluatePasswordStrength()" placeholder="Minimal 8 karakter" class="pp-input pr-10">
+                      <button type="button" onclick="toggleRegPwd('opPassword', this)" class="absolute inset-y-0 right-0 pr-3 text-slate-400 hover:text-brand-600">
+                        <i class="fa-solid fa-eye text-xs"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label for="opPasswordConfirm" class="form-label">Ulangi Kata Sandi <span class="text-rose-600">*</span></label>
+                    <div class="relative">
+                      <input type="password" id="opPasswordConfirm" required minlength="8" oninput="evaluatePasswordStrength()" placeholder="Ketik ulang kata sandi" class="pp-input pr-10">
+                      <button type="button" onclick="toggleRegPwd('opPasswordConfirm', this)" class="absolute inset-y-0 right-0 pr-3 text-slate-400 hover:text-brand-600">
+                        <i class="fa-solid fa-eye text-xs"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Bar Kekuatan Kata Sandi -->
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-slate-500 font-medium">Kekuatan Kata Sandi:</span>
+                    <span id="pwdStrengthLabel" class="font-bold text-slate-400">Belum diisi</span>
+                  </div>
+                  <div class="grid grid-cols-4 gap-1.5">
+                    <div id="pwdBar1" class="h-1.5 rounded-full bg-slate-200 transition-colors"></div>
+                    <div id="pwdBar2" class="h-1.5 rounded-full bg-slate-200 transition-colors"></div>
+                    <div id="pwdBar3" class="h-1.5 rounded-full bg-slate-200 transition-colors"></div>
+                    <div id="pwdBar4" class="h-1.5 rounded-full bg-slate-200 transition-colors"></div>
+                  </div>
+                </div>
+
+                <!-- Checklist Keamanan Berlapis -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px] text-slate-500 pt-1">
+                  <div id="chkLen" class="flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-300"></i> Min. 8 karakter</div>
+                  <div id="chkUpper" class="flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-300"></i> Huruf besar (A-Z)</div>
+                  <div id="chkLower" class="flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-300"></i> Huruf kecil (a-z)</div>
+                  <div id="chkNum" class="flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-300"></i> Angka (0-9)</div>
+                  <div id="chkSym" class="flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-300"></i> Simbol (!@#$%)</div>
+                  <div id="chkMatch" class="flex items-center gap-1.5"><i class="fa-regular fa-circle text-slate-300"></i> Sandi cocok</div>
+                </div>
+              </div>
+
+              <!-- Verifikasi CAPTCHA Tahap Akhir -->
+              <div class="p-4 rounded-2xl bg-brand-50 border border-brand-200 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <label for="regCaptchaAnswer" class="text-xs font-semibold text-brand-800 flex items-center gap-1.5">
+                    <i class="fa-solid fa-shield-halved text-brand-600"></i> Verifikasi Keamanan (CAPTCHA)
+                  </label>
+                  <button type="button" onclick="refreshRegCaptcha()" class="text-xs font-semibold text-brand-700 hover:text-brand-900 inline-flex items-center gap-1">
+                    <i id="regCaptchaRefreshIcon" class="fa-solid fa-arrows-rotate text-[11px]"></i> Muat Ulang
+                  </button>
+                </div>
+                <div class="flex items-center gap-3">
+                  <img id="regCaptchaImg" src="{{ captcha_svg|default('') }}" alt="Kode CAPTCHA" class="h-[50px] rounded-xl border border-brand-200 bg-brand-100 shrink-0 select-none">
+                  <input
+                    type="text"
+                    id="regCaptchaAnswer"
+                    name="captcha_answer"
+                    required
+                    maxlength="8"
+                    autocomplete="off"
+                    placeholder="Ketik kode verifikasi"
+                    class="w-full px-3.5 py-2.5 text-sm font-mono font-bold tracking-widest uppercase bg-white border border-brand-300 rounded-xl focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-100 transition"
+                  >
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-3 pt-2">
+                <button type="button" onclick="goToWizardStep(1)" class="px-5 py-3 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-semibold text-sm inline-flex items-center gap-2 transition">
+                  <i class="fa-solid fa-arrow-left text-xs"></i> Kembali
+                </button>
+                <button
+                  type="submit"
+                  id="btnRegisterSubmit"
+                  data-no-loading="true"
+                  class="px-7 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-md shadow-brand-600/20 inline-flex items-center gap-2 transition"
+                >
+                  <i class="fa-solid fa-check-circle"></i>
+                  <span>Daftarkan Sekolah</span>
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- LANGKAH 3: HALAMAN RESUME PENDAFTARAN BERHASIL            -->
+          <!-- ========================================================= -->
+          <section id="wizardPanel3" class="wizard-step-panel hidden space-y-6">
+            <div class="text-center">
+              <div class="w-16 h-16 mx-auto rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-3xl mb-4 border-4 border-brand-200">
+                <i class="fa-solid fa-check"></i>
+              </div>
+              <h2 class="text-2xl font-extrabold text-slate-900">Pendaftaran Sekolah Berhasil!</h2>
+              <p class="text-sm text-slate-500 mt-1.5 max-w-md mx-auto">
+                Sekolah dan akun operator Anda telah aktif di <strong>SISFO Hub</strong>. Silakan lanjut ke halaman login untuk masuk menggunakan email dan kata sandi yang baru didaftarkan.
+              </p>
+            </div>
+
+            <!-- Kartu Resume Data Terdaftar -->
+            <div class="rounded-2xl border border-brand-200 bg-brand-50/50 p-6 space-y-3 text-sm">
+              <div class="text-xs font-bold uppercase tracking-wider text-brand-700 mb-2">Resume Pendaftaran</div>
+              <dl class="divide-y divide-brand-200/70">
+                <div class="py-2 flex justify-between gap-4">
+                  <dt class="text-slate-500">NPSN Sekolah</dt>
+                  <dd id="resSchoolNpsn" class="font-mono font-bold text-brand-800"></dd>
+                </div>
+                <div class="py-2 flex justify-between gap-4">
+                  <dt class="text-slate-500">Nama Sekolah</dt>
+                  <dd id="resSchoolName" class="font-bold text-slate-900 text-right"></dd>
+                </div>
+                <div class="py-2 flex justify-between gap-4">
+                  <dt class="text-slate-500">Alamat Sekolah</dt>
+                  <dd id="resSchoolAddress" class="text-slate-700 text-right"></dd>
+                </div>
+                <div class="py-2 flex justify-between gap-4">
+                  <dt class="text-slate-500">Nama Operator</dt>
+                  <dd id="resOperatorName" class="font-semibold text-slate-900 text-right"></dd>
+                </div>
+                <div class="py-2 flex justify-between gap-4">
+                  <dt class="text-slate-500">Email Login</dt>
+                  <dd id="resOperatorEmail" class="font-mono font-semibold text-brand-700 text-right"></dd>
+                </div>
+              </dl>
+            </div>
+
+            <div class="flex justify-center pt-2">
+              <a
+                href="/login"
+                class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-md shadow-brand-600/20 inline-flex items-center justify-center gap-2 transition"
+              >
+                <i class="fa-solid fa-right-to-bracket"></i>
+                <span>Masuk ke Halaman Login</span>
+              </a>
+            </div>
+          </section>
+        </div>
+      </main>
     </div>
 
     <script src="/static/js/app-ui.js"></script>
+    <script>
+      const DRAFT_KEY = "sisfo_hub_reg_wizard_v1";
+      let wizardState = {
+        step: 1,
+        school: null,
+        operator_name: "",
+        operator_nip: "",
+        operator_email: "",
+        operator_phone: "",
+      };
+      let currentPasswordScore = 0;
+
+      // =========================================================
+      // 1. AUTO-SAVE & RESTORE DRAFT (LOCALSTORAGE)
+      // =========================================================
+      function saveWizardDraft() {
+        wizardState.operator_name = document.getElementById("opName").value;
+        wizardState.operator_nip = document.getElementById("opNip").value;
+        wizardState.operator_email = document.getElementById("opEmail").value;
+        wizardState.operator_phone = document.getElementById("opPhone").value;
+        try {
+          localStorage.setItem(DRAFT_KEY, JSON.stringify(wizardState));
+        } catch (e) {}
+      }
+
+      function restoreWizardDraft() {
+        try {
+          const raw = localStorage.getItem(DRAFT_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (!saved || typeof saved !== "object") return;
+          wizardState = Object.assign(wizardState, saved);
+
+          if (wizardState.school && wizardState.school.npsn) {
+            document.getElementById("inputNpsn").value = wizardState.school.npsn;
+            applySchoolReadonly(wizardState.school);
+          }
+          document.getElementById("opName").value = wizardState.operator_name || "";
+          document.getElementById("opNip").value = wizardState.operator_nip || "";
+          document.getElementById("opEmail").value = wizardState.operator_email || "";
+          document.getElementById("opPhone").value = wizardState.operator_phone || "";
+
+          if (wizardState.school || wizardState.operator_name || wizardState.operator_email) {
+            document.getElementById("draftRestoredBanner").classList.remove("hidden");
+          }
+          if (wizardState.step === 2 && wizardState.school) {
+            goToWizardStep(2, false);
+          }
+        } catch (e) {}
+      }
+
+      function clearWizardDraft(reloadUi) {
+        try {
+          localStorage.removeItem(DRAFT_KEY);
+        } catch (e) {}
+        if (reloadUi) {
+          wizardState = { step: 1, school: null, operator_name: "", operator_nip: "", operator_email: "", operator_phone: "" };
+          document.getElementById("inputNpsn").value = "";
+          document.getElementById("schoolReadonlyCard").classList.add("hidden");
+          document.getElementById("btnNextToStep2").disabled = true;
+          document.getElementById("opName").value = "";
+          document.getElementById("opNip").value = "";
+          document.getElementById("opEmail").value = "";
+          document.getElementById("opPhone").value = "";
+          document.getElementById("draftRestoredBanner").classList.add("hidden");
+          goToWizardStep(1, false);
+          window.AppToast.show("Draft formulir berhasil direset.", "info");
+        }
+      }
+
+      // =========================================================
+      // 2. STEPPER NAVIGASI WIZARD
+      // =========================================================
+      function goToWizardStep(step, persist = true) {
+        wizardState.step = step;
+        [1, 2, 3].forEach((n) => {
+          document.getElementById("wizardPanel" + n).classList.toggle("hidden", n !== step);
+          const item = document.getElementById("stepper" + n);
+          const badge = document.getElementById("stepBadge" + n);
+          if (n < step) {
+            item.classList.remove("opacity-60");
+            badge.className = "w-8 h-8 rounded-full bg-brand-100 text-brand-800 font-extrabold text-sm flex items-center justify-center shrink-0";
+            badge.innerHTML = '<i class="fa-solid fa-check text-xs"></i>';
+          } else if (n === step) {
+            item.classList.remove("opacity-60");
+            badge.className = "w-8 h-8 rounded-full bg-white text-brand-700 font-extrabold text-sm flex items-center justify-center shrink-0 shadow-sm";
+            badge.textContent = String(n);
+          } else {
+            item.classList.add("opacity-60");
+            badge.className = "w-8 h-8 rounded-full bg-white/20 text-white font-bold text-sm flex items-center justify-center shrink-0 border border-white/30";
+            badge.textContent = String(n);
+          }
+        });
+        if (persist && step < 3) saveWizardDraft();
+      }
+
+      // =========================================================
+      // 3. LOOKUP NPSN DARI MASTER SEKOLAH (/auth/lookup-npsn)
+      // =========================================================
+      function applySchoolReadonly(sc) {
+        wizardState.school = sc;
+        document.getElementById("roNpsn").value = sc.npsn || "";
+        document.getElementById("roNama").value = sc.nama || "";
+        document.getElementById("roJenjangStatus").value = (sc.bentuk_pendidikan || "SMP") + " • " + (sc.status_satuan_pendidikan || "-");
+        document.getElementById("roAkreditasiBadge").textContent = "Akreditasi: " + (sc.akreditasi || "-");
+        document.getElementById("roAlamat").value = sc.full_address || sc.alamat_jalan || "-";
+        document.getElementById("roPhone").value = sc.nomor_telepon || "-";
+        document.getElementById("roEmail").value = sc.email || "-";
+
+        // Isi hidden input untuk form submit
+        document.getElementById("hSchoolNpsn").value = sc.npsn || "";
+        document.getElementById("hSchoolName").value = sc.nama || "";
+        document.getElementById("hSchoolAddress").value = sc.full_address || sc.alamat_jalan || "";
+        document.getElementById("hSchoolPhone").value = sc.nomor_telepon || "";
+        document.getElementById("hSchoolEmail").value = sc.email || "";
+
+        // Ringkasan Langkah 2
+        document.getElementById("step2SchoolName").textContent = sc.nama || "";
+        document.getElementById("step2SchoolMeta").textContent = "NPSN: " + (sc.npsn || "") + (sc.full_region ? " • " + sc.full_region : "");
+
+        document.getElementById("schoolReadonlyCard").classList.remove("hidden");
+        document.getElementById("btnNextToStep2").disabled = false;
+      }
+
+      async function lookupSchoolByNpsn() {
+        const input = document.getElementById("inputNpsn");
+        const npsn = input.value.replace(/\D/g, "").trim();
+        input.value = npsn;
+        if (npsn.length < 6) {
+          window.AppToast.show("Masukkan minimal 8 digit NPSN sekolah yang valid.", "warning");
+          return;
+        }
+
+        const btn = document.getElementById("btnLookupNpsn");
+        window.AppLoading.start(btn, "Mencari NPSN...");
+        try {
+          const resp = await fetch("/auth/lookup-npsn?npsn=" + encodeURIComponent(npsn));
+          const data = await resp.json();
+          if (resp.ok && data.ok && data.school) {
+            applySchoolReadonly(data.school);
+            saveWizardDraft();
+            window.AppToast.show("Data sekolah ditemukan: " + data.school.nama, "success");
+          } else {
+            document.getElementById("schoolReadonlyCard").classList.add("hidden");
+            document.getElementById("btnNextToStep2").disabled = true;
+            window.AppToast.show(data.message || "NPSN sekolah tidak ditemukan.", data.already_registered ? "warning" : "error");
+          }
+        } catch (err) {
+          window.AppToast.show("Gagal mencari NPSN. Periksa koneksi Anda.", "error");
+        } finally {
+          window.AppLoading.stop(btn);
+        }
+      }
+
+      // =========================================================
+      // 4. INDIKATOR KEKUATAN KATA SANDI BERLAPIS
+      // =========================================================
+      function toggleRegPwd(id, btn) {
+        const inp = document.getElementById(id);
+        const ic = btn.querySelector("i");
+        if (inp.type === "password") {
+          inp.type = "text";
+          ic.classList.replace("fa-eye", "fa-eye-slash");
+        } else {
+          inp.type = "password";
+          ic.classList.replace("fa-eye-slash", "fa-eye");
+        }
+      }
+
+      function setCheckItem(id, ok) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const icon = el.querySelector("i");
+        if (ok) {
+          el.classList.remove("text-slate-500");
+          el.classList.add("text-brand-700", "font-semibold");
+          icon.className = "fa-solid fa-circle-check text-brand-600";
+        } else {
+          el.classList.add("text-slate-500");
+          el.classList.remove("text-brand-700", "font-semibold");
+          icon.className = "fa-regular fa-circle text-slate-300";
+        }
+      }
+
+      function evaluatePasswordStrength() {
+        const pwd = document.getElementById("opPassword").value || "";
+        const confirm = document.getElementById("opPasswordConfirm").value || "";
+
+        const hasLen = pwd.length >= 8;
+        const hasUpper = /[A-Z]/.test(pwd);
+        const hasLower = /[a-z]/.test(pwd);
+        const hasNum = /[0-9]/.test(pwd);
+        const hasSym = /[^A-Za-z0-9]/.test(pwd);
+        const isMatch = pwd.length > 0 && pwd === confirm;
+
+        setCheckItem("chkLen", hasLen);
+        setCheckItem("chkUpper", hasUpper);
+        setCheckItem("chkLower", hasLower);
+        setCheckItem("chkNum", hasNum);
+        setCheckItem("chkSym", hasSym);
+        setCheckItem("chkMatch", isMatch);
+
+        let score = 0;
+        if (hasLen) score++;
+        if (hasUpper && hasLower) score++;
+        if (hasNum) score++;
+        if (hasSym && pwd.length >= 10) score++;
+        else if (hasSym) score = Math.min(score + 1, 4);
+
+        currentPasswordScore = pwd.length === 0 ? 0 : Math.max(1, Math.min(score, 4));
+
+        const labelEl = document.getElementById("pwdStrengthLabel");
+        const bars = [1, 2, 3, 4].map((i) => document.getElementById("pwdBar" + i));
+        bars.forEach((b) => (b.className = "h-1.5 rounded-full bg-slate-200 transition-colors"));
+
+        if (currentPasswordScore === 0) {
+          labelEl.textContent = "Belum diisi";
+          labelEl.className = "font-bold text-slate-400";
+        } else if (currentPasswordScore === 1) {
+          labelEl.textContent = "Lemah";
+          labelEl.className = "font-bold text-rose-600";
+          bars[0].className = "h-1.5 rounded-full bg-rose-500 transition-colors";
+        } else if (currentPasswordScore === 2) {
+          labelEl.textContent = "Cukup";
+          labelEl.className = "font-bold text-amber-600";
+          bars[0].className = bars[1].className = "h-1.5 rounded-full bg-amber-500 transition-colors";
+        } else if (currentPasswordScore === 3) {
+          labelEl.textContent = "Kuat";
+          labelEl.className = "font-bold text-brand-500";
+          bars[0].className = bars[1].className = bars[2].className = "h-1.5 rounded-full bg-brand-400 transition-colors";
+        } else {
+          labelEl.textContent = "Sangat Kuat";
+          labelEl.className = "font-bold text-brand-700";
+          bars.forEach((b) => (b.className = "h-1.5 rounded-full bg-brand-600 transition-colors"));
+        }
+      }
+
+      // =========================================================
+      // 5. CAPTCHA & SUBMIT REGISTRASI SPA
+      // =========================================================
+      async function refreshRegCaptcha() {
+        const icon = document.getElementById("regCaptchaRefreshIcon");
+        icon?.classList.add("fa-spin");
+        try {
+          const res = await fetch("/auth/captcha");
+          const data = await res.json();
+          if (data.ok) {
+            document.getElementById("regCaptchaToken").value = data.token;
+            document.getElementById("regCaptchaImg").src = data.svg_data_url;
+            document.getElementById("regCaptchaAnswer").value = "";
+          }
+        } finally {
+          icon?.classList.remove("fa-spin");
+        }
+      }
+
+      async function submitRegisterSPA(e) {
+        e.preventDefault();
+        const pwd = document.getElementById("opPassword").value;
+        const confirm = document.getElementById("opPasswordConfirm").value;
+
+        if (currentPasswordScore < 3) {
+          window.AppToast.show("Kata sandi masih terlalu lemah. Gunakan minimal 8 karakter kombinasi huruf besar, kecil, dan angka.", "warning");
+          return;
+        }
+        if (pwd !== confirm) {
+          window.AppToast.show("Konfirmasi kata sandi tidak cocok.", "warning");
+          return;
+        }
+
+        const btn = document.getElementById("btnRegisterSubmit");
+        window.AppLoading.start(btn, "Mendaftarkan sekolah...");
+
+        try {
+          const resp = await fetch("/register", {
+            method: "POST",
+            headers: { "X-Requested-With": "fetch" },
+            body: new FormData(e.target),
+          });
+          const data = await resp.json();
+          if (resp.ok && data.ok) {
+            // Hapus draft setelah berhasil
+            clearWizardDraft(false);
+            const sum = data.summary || {};
+            document.getElementById("resSchoolNpsn").textContent = sum.school_npsn || "-";
+            document.getElementById("resSchoolName").textContent = sum.school_name || "-";
+            document.getElementById("resSchoolAddress").textContent = sum.school_address || "-";
+            document.getElementById("resOperatorName").textContent = sum.operator_name || "-";
+            document.getElementById("resOperatorEmail").textContent = sum.operator_email || "-";
+            document.getElementById("draftRestoredBanner").classList.add("hidden");
+            goToWizardStep(3, false);
+            window.AppToast.show(data.message || "Pendaftaran sekolah berhasil!", "success");
+          } else {
+            window.AppToast.show(data.message || "Pendaftaran gagal. Periksa kembali data Anda.", "error");
+            await refreshRegCaptcha();
+          }
+        } catch (err) {
+          window.AppToast.show("Gagal terhubung ke server. Data Anda tetap tersimpan otomatis.", "error");
+        } finally {
+          window.AppLoading.stop(btn);
+        }
+      }
+
+      document.addEventListener("DOMContentLoaded", function () {
+        restoreWizardDraft();
+      });
+    </script>
   </body>
 </html>

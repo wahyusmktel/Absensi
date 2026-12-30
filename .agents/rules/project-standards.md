@@ -2,7 +2,7 @@
 trigger: always_on
 ---
 
-# Standar Wajib Pengembangan PresensiPintar SMP
+# Standar Wajib Pengembangan SISFO Hub
 
 Aturan ini **WAJIB** diterapkan secara konsisten pada seluruh fitur yang sudah ada maupun yang akan dikembangkan hingga proyek selesai:
 
@@ -27,11 +27,13 @@ Aturan ini **WAJIB** diterapkan secara konsisten pada seluruh fitur yang sudah a
    - Terapkan **Content-Security-Policy (CSP)** ketat serta `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`.
 9. **Audit Log ISO**: Setiap tindakan penting sistem (login sukses/gagal, logout, registrasi, create, update, soft delete, export, import, pemblokiran WAF/CSRF) wajib dicatat ke tabel `audit_logs`.
 
-## 3. UI/UX Modern (Tailwind CSS — Soft Light Putih & Merah Cerah)
-10. **Framework UI**: Gunakan **Tailwind CSS** murni (lepas CoreUI/Bootstrap).
-11. **Konsep Desain & Warna**: Soft, Light, bersih, manusiawi; warna utama **Putih** (`#FFFFFF` / `#F8FAFC`), warna kedua **Merah Cerah** (`#E11D48` / `#EF4444` / `#DC2626`) dengan aksen soft rose dan slate.
+## 3. UI/UX Modern (Tailwind CSS — Soft Light Sage Teal & Cream, SPA)
+10. **Framework UI & SPA**: Gunakan **Tailwind CSS** murni (lepas CoreUI/Bootstrap) dengan model **SPA (Single Page Application)** tanpa reload halaman.
+11. **Identitas & Palet Warna Wajib**:
+    - Nama aplikasi: **SISFO Hub**, logo: `/static/assets/brand/sisfo-hub-logo.png`.
+    - Konsep desain: Soft, Light, smooth, bersih, manusiawi; warna utama **Putih** (`#FFFFFF` / `#F7FAF5`), palet brand **Teal & Sage Pastel**: `#659287` (primary), `#88BDA4` (secondary), `#B1D3B9` (border/soft accent), `#E6F2DD` (soft cream surface).
 12. **Tipografi & Ikon**: Gunakan font standar yang mudah dibaca (`Inter` / system-ui sans-serif). Hindari ikon AI dan desain "UI AI loop"; gunakan ikon fungsional standar (Font Awesome 6) sesuai fungsinya.
-13. **Notifikasi Toast**: Setiap notifikasi hasil aksi wajib menggunakan **Toast** (tanpa membocorkan pesan di query URL).
+13. **Notifikasi Toast & CAPTCHA**: Setiap notifikasi hasil aksi wajib menggunakan **Toast** (tanpa membocorkan pesan di query URL). Halaman login dan registrasi tahap akhir wajib dilengkapi verifikasi **CAPTCHA**.
 14. **Konfirmasi SweetAlert2**: Setiap aksi konfirmasi (terutama **soft delete**, logout, perubahan status) wajib menggunakan dialog **SweetAlert2**.
 15. **Modal Interaktif**: Setiap modal aksi wajib mendukung:
     - Bisa digeser (**draggable** melalui header modal),
@@ -41,4 +43,4 @@ Aturan ini **WAJIB** diterapkan secara konsisten pada seluruh fitur yang sudah a
 17. **Tabel Standar**: Setiap tabel data wajib memiliki **paginasi 10 data per halaman** dan **form pencarian data**.
 
 ## 4. Export Laporan Excel
-18. **Desain Excel Profesional**: Setiap file export Excel (`.xlsx`) wajib memiliki tampilan bersih bertema putih & merah cerah, kop sekolah, ringkasan/statistik, **AutoFilter aktif**, **Freeze Panes**, border rapi, zebra striping, dan auto-fit lebar kolom agar mudah dianalisa.
+18. **Desain Excel Profesional**: Setiap file export Excel (`.xlsx`) wajib memiliki tampilan bersih bertema **SISFO Hub** (Putih & Sage Teal `#659287` / `#E6F2DD`), kop sekolah, ringkasan/statistik, **AutoFilter aktif**, **Freeze Panes**, border rapi, zebra striping, dan auto-fit lebar kolom agar mudah dianalisa.

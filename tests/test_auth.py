@@ -30,10 +30,12 @@ async def test_login_page_renders_tailwind_ui():
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         response = await ac.get("/login")
         assert response.status_code == 200
-        assert "PresensiPintar" in response.text
+        assert "SISFO Hub" in response.text
         assert "Masuk ke Akun Anda" in response.text
         assert "/static/css/app-tailwind.css" in response.text
         assert "csrf_token" in response.text
+        assert "captcha_token" in response.text
+        assert "Portal Autentikasi" not in response.text
 
 
 @pytest.mark.asyncio

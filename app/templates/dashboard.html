@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Dashboard - PresensiPintar SMP{% endblock %}
+{% block title %}Dashboard - SISFO Hub{% endblock %}
 
 {% block breadcrumb %}
 <li>Dashboard</li>
@@ -12,10 +12,10 @@
   <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
     <div>
       <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider bg-white/15 px-3 py-1 rounded-full mb-2.5">
-        <i class="fa-solid fa-graduation-cap"></i> PresensiPintar SMP
+        <i class="fa-solid fa-graduation-cap"></i> SISFO Hub
       </span>
       <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Selamat Datang, {{ user.full_name }}!</h1>
-      <p class="text-sm text-rose-100 mt-1">
+      <p class="text-sm text-brand-100 mt-1">
         {% if school %}
           Anda masuk sebagai <strong class="text-white uppercase">{{ user.role.value|replace('_', ' ') }}</strong> di <strong class="text-white">{{ school.name }}</strong> (NPSN: {{ school.npsn }}).
         {% else %}
@@ -25,7 +25,7 @@
     </div>
 
     <div class="md:text-right shrink-0">
-      <div class="text-xs text-rose-100 font-medium">Tahun Pelajaran Aktif</div>
+      <div class="text-xs text-brand-100 font-medium">Tahun Pelajaran Aktif</div>
       {% if active_academic_year %}
       <span class="inline-flex items-center gap-1.5 mt-1.5 px-3.5 py-1.5 rounded-xl bg-white text-brand-700 font-bold text-sm shadow-sm">
         <i class="fa-solid fa-calendar-check text-brand-600"></i>

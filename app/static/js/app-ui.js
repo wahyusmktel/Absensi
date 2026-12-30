@@ -101,7 +101,7 @@
         showCancelButton: true,
         confirmButtonText: '<i class="fa-solid fa-trash-can mr-1.5"></i> Ya, Hapus Data',
         cancelButtonText: "Batal",
-        confirmButtonColor: "#e11d48",
+        confirmButtonColor: "#dc2626",
         cancelButtonColor: "#64748b",
         reverseButtons: true,
         allowOutsideClick: false,
@@ -128,7 +128,7 @@
         showCancelButton: true,
         confirmButtonText: options.confirmText || "Ya, Lanjutkan",
         cancelButtonText: options.cancelText || "Batal",
-        confirmButtonColor: "#e11d48",
+        confirmButtonColor: "#659287",
         cancelButtonColor: "#64748b",
         reverseButtons: true,
         allowOutsideClick: false,
@@ -387,6 +387,172 @@
   }
 
   // =========================================================
+  // 7. GLOBAL SPA NAVIGATION ENGINE (TANPA RELOAD HALAMAN)
+  // =========================================================
+  function shouldInterceptSpaLink(anchor) {
+    if (!anchor || !anchor.href) return false;
+    if (anchor.target && anchor.target !== "_self") return false;
+    if (anchor.hasAttribute("download") || anchor.hasAttribute("data-no-spa") || anchor.hasAttribute("data-confirm-logout")) return false;
+    let url;
+    try {
+      url = new URL(anchor.href, window.location.origin);
+    } catch (e) {
+      return false;
+    }
+    if (url.origin !== window.location.origin) return false;
+    const p = url.pathname.toLowerCase();
+    if (
+      p === "/logout" ||
+      p === "/login" ||
+      p === "/register" ||
+      p.includes("export") ||
+      p.includes("print") ||
+      p.startsWith("/static/") ||
+      p.startsWith("/api/")
+    ) {
+      return false;
+    }
+    if (url.pathname === window.location.pathname && url.hash) return false;
+    return true;
+  }
+
+  function updateSidebarActiveState(targetPath) {
+    document.querySelectorAll("#appSidebar nav a").forEach((a) => {
+      const hrefPath = new URL(a.href, window.location.origin).pathname;
+      const isActive = hrefPath === targetPath;
+      a.classList.toggle("bg-brand-50", isActive);
+      a.classList.toggle("text-brand-700", isActive);
+      a.classList.toggle("font-semibold", isActive);
+      a.classList.toggle("border", isActive);
+      a.classList.toggle("border-brand-200/70", isActive);
+      a.classList.toggle("text-slate-600", !isActive);
+      const icon = a.querySelector("i");
+      if (icon) {
+        icon.classList.toggle("text-brand-600", isActive);
+        icon.classList.toggle("text-slate-400", !isActive);
+      }
+    });
+  }
+
+  async function navigateSPA(url, pushHistory = true) {
+    const mainEl = document.getElementById("spaMainContent");
+    if (!mainEl) {
+      window.location.href = url;
+      return;
+    }
+    const bar = document.getElementById("spaTopProgressBar");
+    if (bar) {
+      bar.style.opacity = "1";
+      bar.style.width = "35%";
+    }
+    try {
+      const resp = await fetch(url, { headers: { "X-Requested-With": "spa-nav" } });
+      if (resp.redirected && (resp.url.includes("/login") || resp.url.includes("/register"))) {
+        window.location.href = resp.url;
+        return;
+      }
+      if (!resp.ok) {
+        window.location.href = url;
+        return;
+      }
+      if (bar) bar.style.width = "75%";
+      const htmlText = await resp.text();
+      const doc = new DOMParser().parseFromString(htmlText, "text/html");
+      const nextMain = doc.getElementById("spaMainContent");
+      if (!nextMain) {
+        window.location.href = url;
+        return;
+      }
+
+      // Muat stylesheet tambahan jika halaman tujuan membutuhkannya (mis. Leaflet CSS)
+      doc.querySelectorAll('head link[rel="stylesheet"]').forEach((lnk) => {
+        const href = lnk.getAttribute("href");
+        if (href && !document.querySelector('link[href="' + href + '"]')) {
+          const newLnk = document.createElement("link");
+          newLnk.rel = "stylesheet";
+          newLnk.href = href;
+          document.head.appendChild(newLnk);
+        }
+      });
+
+      // Tukar konten utama, judul, & breadcrumb
+      mainEl.innerHTML = nextMain.innerHTML;
+      if (doc.title) document.title = doc.title;
+      const nextBc = doc.getElementById("spaBreadcrumb");
+      const currBc = document.getElementById("spaBreadcrumb");
+      if (nextBc && currBc) currBc.innerHTML = nextBc.innerHTML;
+
+      const parsedUrl = new URL(url, window.location.origin);
+      if (pushHistory) {
+        window.history.pushState({ spa: true }, "", parsedUrl.pathname + parsedUrl.search);
+      }
+      updateSidebarActiveState(parsedUrl.pathname);
+
+      // Tutup sidebar mobile jika terbuka
+      const sidebar = document.getElementById("appSidebar");
+      const backdrop = document.getElementById("sidebarBackdrop");
+      if (sidebar && window.innerWidth < 1024) {
+        sidebar.classList.add("-translate-x-full");
+        if (backdrop) backdrop.classList.add("hidden");
+      }
+
+      // Re-bind CSRF, modal interaktif, SweetAlert2, loading tombol
+      injectCsrfIntoForms();
+      bindModalTriggers();
+      bindSweetAlertConfirmations();
+      bindButtonLoadingStates();
+
+      // Muat & jalankan skrip halaman tujuan (kecuali app-ui.js & tailwind/swal yang sudah dimuat)
+      const bodyScripts = Array.from(doc.querySelectorAll("body script"));
+      for (const s of bodyScripts) {
+        const src = s.getAttribute("src");
+        if (src) {
+          if (src.includes("app-ui.js") || src.includes("tailwindcss") || src.includes("sweetalert2")) continue;
+          if (!document.querySelector('script[src="' + src + '"]')) {
+            await new Promise((resolve) => {
+              const ns = document.createElement("script");
+              ns.src = src;
+              ns.onload = resolve;
+              ns.onerror = resolve;
+              document.body.appendChild(ns);
+            });
+          }
+        } else if (s.textContent && s.textContent.trim()) {
+          const ns = document.createElement("script");
+          ns.textContent = s.textContent;
+          mainEl.appendChild(ns);
+        }
+      }
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err) {
+      window.location.href = url;
+    } finally {
+      if (bar) {
+        bar.style.width = "100%";
+        setTimeout(() => {
+          bar.style.opacity = "0";
+          bar.style.width = "0%";
+        }, 220);
+      }
+    }
+  }
+
+  function bindSpaNavigation() {
+    if (!document.getElementById("spaMainContent")) return;
+    document.addEventListener("click", function (e) {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      const anchor = e.target.closest("a[href]");
+      if (!anchor || !shouldInterceptSpaLink(anchor)) return;
+      e.preventDefault();
+      navigateSPA(anchor.href, true);
+    });
+    window.addEventListener("popstate", function () {
+      navigateSPA(window.location.href, false);
+    });
+  }
+
+  // =========================================================
   // INISIALISASI SAAT DOM SIAP
   // =========================================================
   document.addEventListener("DOMContentLoaded", function () {
@@ -395,6 +561,7 @@
     bindSweetAlertConfirmations();
     bindButtonLoadingStates();
     bindSidebarToggle();
+    bindSpaNavigation();
 
     // Tampilkan Flash Toast dari server jika tersedia
     const flashEl = document.getElementById("serverFlashToast");
