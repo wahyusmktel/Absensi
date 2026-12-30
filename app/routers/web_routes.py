@@ -8,7 +8,7 @@ from math import ceil
 from typing import List, Optional
 from uuid import UUID
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
-from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
 from sqlalchemy import func, select
@@ -49,6 +49,7 @@ from app.services.attendance_service import AttendanceService
 from app.services.audit_service import AuditService
 from app.services.auth_service import AuthService
 from app.services.excel_service import ExcelExportService
+from app.services.kemendikdasmen_crawler import KemendikdasmenCrawler
 from app.services.master_school_service import MasterSchoolService
 
 
@@ -2120,35 +2121,70 @@ async def superadmin_master_schools_page(
     )
 
 
-@router.post("/superadmin/master-schools/sync")
-async def superadmin_master_schools_sync(
+@router.get("/superadmin/master-schools/regions")
+async def superadmin_master_schools_regions(
     request: Request,
-    mode: str = Form("region_jenjang"),
-    query_value: Optional[str] = Form(""),
-    pages: int = Form(10),
-    jenjang: Optional[str] = Form("smp"),
-    status_filter: Optional[str] = Form(""),
+    level: int = 0,
+    kode: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Tarik / sinkronisasi data sekolah dari API Dapodik ke file JSON lokal
-    (mendukung filter per Jenjang & per Wilayah, per NPSN, kata kunci, dan batch).
+    Endpoint JSON daftar wilayah resmi langsung dari Kemendikdasmen RI:
+    - level=0 : Daftar seluruh Provinsi
+    - level=1 : Daftar Kabupaten/Kota berdasarkan kode Provinsi
+    - level=2 : Daftar Kecamatan berdasarkan kode Kabupaten/Kota
     """
     user, _ = await _get_auth_context(request, db)
     if not user or user.role != UserRole.SUPERADMIN:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses ditolak.")
 
-    ok, msg, count = await MasterSchoolService.sync_from_api(
+    try:
+        if level == 0:
+            items = await KemendikdasmenCrawler.fetch_provinces()
+        elif level == 1 and kode:
+            items = await KemendikdasmenCrawler.fetch_regencies(kode)
+        elif level == 2 and kode:
+            items = await KemendikdasmenCrawler.fetch_districts(kode)
+        else:
+            items = []
+        return JSONResponse({"ok": True, "items": items})
+    except Exception as exc:
+        return JSONResponse({"ok": False, "items": [], "error": str(exc)}, status_code=502)
+
+
+@router.post("/superadmin/master-schools/sync")
+async def superadmin_master_schools_sync(
+    request: Request,
+    mode: str = Form("region"),
+    kode_prov: Optional[str] = Form(""),
+    kode_kab: Optional[str] = Form(""),
+    kode_kec: Optional[str] = Form(""),
+    bentuk: Optional[str] = Form("SMP"),
+    status_filter: Optional[str] = Form(""),
+    npsn: Optional[str] = Form(""),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Crawl data pokok sekolah langsung dari sumber resmi Kemendikdasmen RI
+    (https://referensi.data.kemendikdasmen.go.id/satpen/dikdas/000000/0) ke file JSON lokal.
+    """
+    user, _ = await _get_auth_context(request, db)
+    if not user or user.role != UserRole.SUPERADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses ditolak.")
+
+    ok, msg, count, redirect_kw = await MasterSchoolService.crawl_from_kemendikdasmen(
         mode=mode,
-        query_value=query_value or "",
-        pages=pages,
-        jenjang=jenjang or "",
+        kode_prov=kode_prov or "",
+        kode_kab=kode_kab or "",
+        kode_kec=kode_kec or "",
+        bentuk=bentuk or "SMP",
         status_filter=status_filter or "",
+        npsn=npsn or "",
         actor_id=user.id,
     )
     await AuditService.log_event(
         db,
-        action="SYNC_MASTER_SCHOOLS",
+        action="CRAWL_KEMENDIKDASMEN",
         resource_type="master_schools_json",
         user=user,
         request=request,
@@ -2156,18 +2192,23 @@ async def superadmin_master_schools_sync(
         severity="INFO" if ok else "WARNING",
         details={
             "mode": mode,
-            "jenjang": jenjang,
+            "kode_prov": kode_prov,
+            "kode_kab": kode_kab,
+            "kode_kec": kode_kec,
+            "bentuk": bentuk,
             "status_filter": status_filter,
-            "query_value": query_value,
-            "pages": pages,
+            "npsn": npsn,
             "added": count,
             "ok": ok,
         },
     )
     redirect_url = "/superadmin/master-schools"
-    if ok and mode == "region_jenjang" and query_value:
+    if ok and redirect_kw:
         from urllib.parse import urlencode
-        redirect_url = "/superadmin/master-schools?" + urlencode({"search": query_value.strip(), "jenjang": (jenjang or "").upper()})
+        params = {"search": redirect_kw}
+        if bentuk and bentuk.upper() != "ALL" and mode == "region":
+            params["jenjang"] = bentuk.upper()
+        redirect_url = "/superadmin/master-schools?" + urlencode(params)
     response = RedirectResponse(url=redirect_url, status_code=status.HTTP_303_SEE_OTHER)
     set_flash_toast(response, msg, "success" if ok else "error")
     return response

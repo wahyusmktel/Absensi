@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Data Pokok Sekolah Indonesia (JSON) - PresensiPintar{% endblock %}
+{% block title %}Data Pokok Sekolah Indonesia (Kemendikdasmen) - PresensiPintar{% endblock %}
 
 {% block breadcrumb %}
 <li>Super Administrator</li>
@@ -14,19 +14,19 @@
   <div>
     <h1 class="text-xl font-extrabold text-slate-900 flex items-center gap-2">
       <i class="fa-solid fa-database text-brand-600"></i>
-      Data Pokok Sekolah Indonesia (JSON Lokal)
+      Data Pokok Sekolah Indonesia (Resmi Kemendikdasmen)
     </h1>
     <p class="text-sm text-slate-500 mt-0.5">
-      Basis data referensi NPSN lokal (<code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">app/data/sekolah_indonesia.json</code>) untuk percepatan registrasi sekolah via NPSN.
+      Crawl langsung dari <a href="https://referensi.data.kemendikdasmen.go.id/satpen/dikdas/000000/0" target="_blank" rel="noopener" class="font-semibold text-brand-600 hover:underline">referensi.data.kemendikdasmen.go.id</a> ke JSON lokal (<code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">app/data/sekolah_indonesia.json</code>).
     </p>
   </div>
 
   <div class="flex flex-wrap items-center gap-2">
-    <button type="button" data-modal-target="#modalSyncApi" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">
-      <i class="fa-solid fa-cloud-arrow-down"></i> Tarik / Sinkron API
+    <button type="button" onclick="openCrawlModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">
+      <i class="fa-solid fa-cloud-arrow-down"></i> Crawl Kemendikdasmen
     </button>
     <button type="button" onclick="openCreateModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-brand-50 text-brand-700 border border-brand-200 text-sm font-semibold transition">
-      <i class="fa-solid fa-plus"></i> Tambah Sekolah
+      <i class="fa-solid fa-plus"></i> Tambah Manual
     </button>
     <a href="/superadmin/master-schools/export-excel?search={{ search }}&status_filter={{ status_filter }}&jenjang={{ jenjang }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
       <i class="fa-solid fa-file-excel"></i> Export Excel
@@ -43,7 +43,7 @@
     <div>
       <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Data Lokal Aktif</div>
       <div class="text-2xl font-extrabold text-slate-900">{{ stats.total_active }}</div>
-      <div class="text-xs text-slate-400">Dari {{ stats.total_remote_smp }} SMP nasional</div>
+      <div class="text-xs text-slate-400">Tersimpan di JSON lokal</div>
     </div>
   </div>
 
@@ -52,7 +52,7 @@
       <i class="fa-solid fa-landmark"></i>
     </div>
     <div>
-      <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">SMP Negeri</div>
+      <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Sekolah Negeri</div>
       <div class="text-2xl font-extrabold text-slate-900">{{ stats.total_negeri }}</div>
       <div class="text-xs text-slate-400">Status Negeri di JSON</div>
     </div>
@@ -63,9 +63,9 @@
       <i class="fa-solid fa-building-columns"></i>
     </div>
     <div>
-      <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">SMP Swasta</div>
+      <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Sekolah Swasta</div>
       <div class="text-2xl font-extrabold text-slate-900">{{ stats.total_swasta }}</div>
-      <div class="text-xs text-slate-400">Status Swasta di JSON</div>
+      <div class="text-xs text-slate-400">{{ stats.provinces_covered }} provinsi terdata</div>
     </div>
   </div>
 
@@ -74,9 +74,11 @@
       <i class="fa-solid fa-file-code"></i>
     </div>
     <div class="min-w-0">
-      <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Cache JSON Lokal</div>
+      <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Ukuran JSON Lokal</div>
       <div class="text-2xl font-extrabold text-slate-900">{{ stats.file_size_kb }} KB</div>
-      <div class="text-[11px] text-slate-400 truncate" title="{{ stats.last_synced_at }}">Sync: {{ stats.last_synced_at[:16]|replace('T', ' ') if stats.last_synced_at and stats.last_synced_at != '-' else '-' }}</div>
+      <div class="text-[11px] text-slate-400 truncate" title="{{ stats.last_synced_at }}">
+        Crawl: {{ stats.last_synced_at[:16]|replace('T', ' ') if stats.last_synced_at and stats.last_synced_at != '-' else 'Belum ada' }}
+      </div>
     </div>
   </div>
 </div>
@@ -86,13 +88,13 @@
   <form method="get" action="/superadmin/master-schools" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
     <div class="md:col-span-5">
       <label class="form-label">Pencarian Sekolah</label>
-      <input type="text" name="search" value="{{ search }}" placeholder="Cari NPSN, nama sekolah, alamat, desa, kabupaten, provinsi..." class="pp-input">
+      <input type="text" name="search" value="{{ search }}" placeholder="Cari NPSN, nama sekolah, alamat, desa, kecamatan, kabupaten, provinsi..." class="pp-input">
     </div>
     <div class="md:col-span-2">
       <label class="form-label">Jenjang</label>
       <select name="jenjang" class="pp-input">
         <option value="">Semua Jenjang</option>
-        {% for j in ['SMP', 'MTs', 'SD', 'MI', 'SMA', 'MA', 'SMK', 'TK', 'SLB'] %}
+        {% for j in ['SMP', 'MTs', 'SD', 'MI'] %}
         <option value="{{ j }}" {% if (jenjang or '')|upper == j|upper %}selected{% endif %}>{{ j }}</option>
         {% endfor %}
       </select>
@@ -129,7 +131,7 @@
           <th>NPSN</th>
           <th>Nama Sekolah</th>
           <th>Status</th>
-          <th>Alamat & Wilayah</th>
+          <th>Alamat &amp; Wilayah Lengkap</th>
           <th class="text-center w-44">Aksi</th>
         </tr>
       </thead>
@@ -185,13 +187,14 @@
                 data-website="{{ s.website }}"
                 data-lintang="{{ s.lintang or '' }}"
                 data-bujur="{{ s.bujur or '' }}"
+                data-source="{{ s.source_url or '' }}"
                 class="w-8 h-8 rounded-lg border border-slate-200 hover:border-brand-300 hover:bg-brand-50 text-slate-600 hover:text-brand-600 inline-flex items-center justify-center transition"
               >
                 <i class="fa-solid fa-eye text-xs"></i>
               </button>
 
               <form method="post" action="/superadmin/master-schools/enrich/{{ s.npsn }}" class="inline">
-                <button type="submit" title="Lengkapi Detail Wilayah & Kontak dari API Dapodik" data-loading-text="" class="w-8 h-8 rounded-lg border border-slate-200 hover:border-sky-300 hover:bg-sky-50 text-sky-600 inline-flex items-center justify-center transition">
+                <button type="submit" title="Crawl Detail Lengkap (Akreditasi, Email, Telp, GPS) dari Kemendikdasmen" data-loading-text="" class="w-8 h-8 rounded-lg border border-slate-200 hover:border-sky-300 hover:bg-sky-50 text-sky-600 inline-flex items-center justify-center transition">
                   <i class="fa-solid fa-arrows-rotate text-xs"></i>
                 </button>
               </form>
@@ -229,9 +232,10 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="6" class="text-center py-10 text-slate-400">
-            <i class="fa-solid fa-database text-3xl text-slate-300 mb-2 block"></i>
-            Tidak ada data sekolah yang sesuai pencarian. Gunakan tombol <strong>Tarik / Sinkron API</strong> untuk mengunduh dari server Dapodik.
+          <td colspan="6" class="text-center py-12 text-slate-400">
+            <i class="fa-solid fa-cloud-arrow-down text-3xl text-brand-300 mb-3 block"></i>
+            <div class="font-semibold text-slate-600">Data Pokok Sekolah Lokal Masih Kosong</div>
+            <p class="text-xs text-slate-400 mt-1">Klik tombol <strong>Crawl Kemendikdasmen</strong> di kanan atas untuk menarik data resmi per Provinsi, Kabupaten/Kota, Kecamatan, atau NPSN.</p>
           </td>
         </tr>
         {% endfor %}
@@ -265,79 +269,93 @@
 </div>
 
 <!-- ========================================================= -->
-<!-- MODAL 1: TARIK / SINKRONISASI API DAPODIK (DRAG + MAX)    -->
+<!-- MODAL 1: CRAWL LANGSUNG KEMENDIKDASMEN RI (DRAG + MAX)    -->
 <!-- ========================================================= -->
 <div id="modalSyncApi" class="app-modal">
   <div class="app-modal-dialog modal-lg">
     <div class="app-modal-content">
       <div class="app-modal-header">
-        <h3 class="app-modal-title"><i class="fa-solid fa-cloud-arrow-down text-brand-600"></i> Tarik Data Pokok Sekolah dari API Indonesia</h3>
+        <h3 class="app-modal-title"><i class="fa-solid fa-cloud-arrow-down text-brand-600"></i> Crawl Data Resmi Kemendikdasmen RI</h3>
       </div>
       <form method="post" action="/superadmin/master-schools/sync">
         <div class="app-modal-body space-y-4">
           <div class="p-3.5 rounded-xl bg-brand-50 border border-brand-200/70 text-xs text-brand-800">
-            <i class="fa-solid fa-circle-info mr-1"></i>
-            Sumber API: <strong>arv-fazriansyah/api-data-sekolah-indonesia</strong> (Dapodik Kemdikbud). Data hasil tarikan langsung disimpan ke JSON lokal.
+            <i class="fa-solid fa-shield-halved mr-1"></i>
+            Sumber resmi langsung: <strong>referensi.data.kemendikdasmen.go.id/satpen/dikdas/000000/0</strong>.
+            Data diambil real-time beserta Provinsi, Kabupaten/Kota, Kecamatan, Desa/Kelurahan, dan disimpan ke JSON lokal.
           </div>
 
           <div>
-            <label class="form-label">Mode Sinkronisasi <span class="text-brand-600">*</span></label>
-            <select id="syncModeSelect" name="mode" onchange="toggleSyncFields()" class="pp-input">
-              <option value="region_jenjang" selected>1. Tarik Per Jenjang &amp; Per Wilayah (Kabupaten / Kota / Provinsi)</option>
-              <option value="npsn">2. Tarik Detail Lengkap Berdasarkan NPSN</option>
-              <option value="keyword">3. Tarik Berdasarkan Kata Kunci Nama Sekolah</option>
-              <option value="batch">4. Tarik Batch Lanjutan Se-Indonesia (Otomatis)</option>
+            <label class="form-label">Mode Pengambilan Data <span class="text-brand-600">*</span></label>
+            <select id="crawlModeSelect" name="mode" onchange="toggleCrawlMode()" class="pp-input">
+              <option value="region" selected>1. Crawl Per Wilayah &amp; Jenjang (Provinsi &rarr; Kabupaten/Kota &rarr; Kecamatan)</option>
+              <option value="npsn">2. Crawl Detail Lengkap Berdasarkan NPSN Resmi</option>
             </select>
           </div>
 
-          <div id="syncJenjangStatusWrap" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Panel Mode 1: Wilayah + Jenjang -->
+          <div id="crawlRegionPanel" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="form-label">Pilih Jenjang Dikdas <span class="text-brand-600">*</span></label>
+                <select name="bentuk" class="pp-input">
+                  <option value="SMP" selected>SMP (Sekolah Menengah Pertama)</option>
+                  <option value="MTs">MTs (Madrasah Tsanawiyah)</option>
+                  <option value="SD">SD (Sekolah Dasar)</option>
+                  <option value="MI">MI (Madrasah Ibtidaiyah)</option>
+                  <option value="ALL">Semua Jenjang Dikdas (SD, MI, SMP, MTs)</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label">Filter Status Sekolah</label>
+                <select name="status_filter" class="pp-input">
+                  <option value="">Semua (Negeri &amp; Swasta)</option>
+                  <option value="Negeri">Hanya Negeri</option>
+                  <option value="Swasta">Hanya Swasta</option>
+                </select>
+              </div>
+            </div>
+
             <div>
-              <label class="form-label">Pilih Jenjang Pendidikan</label>
-              <select id="syncJenjangSelect" name="jenjang" class="pp-input">
-                <option value="smp" selected>SMP (Sekolah Menengah Pertama)</option>
-                <option value="mts">MTs (Madrasah Tsanawiyah)</option>
-                <option value="sd">SD (Sekolah Dasar)</option>
-                <option value="mi">MI (Madrasah Ibtidaiyah)</option>
-                <option value="sma">SMA (Sekolah Menengah Atas)</option>
-                <option value="ma">MA (Madrasah Aliyah)</option>
-                <option value="smk">SMK (Sekolah Menengah Kejuruan)</option>
-                <option value="tk">TK (Taman Kanak-Kanak)</option>
-                <option value="slb">SLB (Sekolah Luar Biasa)</option>
-                <option value="">Semua Jenjang</option>
+              <label class="form-label">1. Provinsi <span class="text-brand-600">*</span></label>
+              <select id="selProvinsi" name="kode_prov" onchange="onProvinsiChange()" class="pp-input" required>
+                <option value="">Memuat daftar provinsi dari Kemendikdasmen...</option>
               </select>
             </div>
-            <div>
-              <label class="form-label">Filter Status Sekolah</label>
-              <select name="status_filter" class="pp-input">
-                <option value="">Semua (Negeri &amp; Swasta)</option>
-                <option value="Negeri">Hanya Negeri</option>
-                <option value="Swasta">Hanya Swasta</option>
-              </select>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="form-label">2. Kabupaten / Kota <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                <select id="selKabupaten" name="kode_kab" onchange="onKabupatenChange()" class="pp-input" disabled>
+                  <option value="">Semua Kabupaten/Kota di Provinsi</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label">3. Kecamatan <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                <select id="selKecamatan" name="kode_kec" class="pp-input" disabled>
+                  <option value="">Semua Kecamatan di Kab/Kota</option>
+                </select>
+              </div>
             </div>
+
+            <p class="text-xs text-slate-400">
+              <i class="fa-solid fa-circle-info mr-1"></i>
+              Tip: Pilih <strong>Prov. Lampung</strong> lalu kosongkan Kab/Kota untuk tarik 1 provinsi penuh, atau pilih <strong>Kab. Pringsewu</strong> untuk tarik seluruh SMP se-Kabupaten Pringsewu.
+            </p>
           </div>
 
-          <div id="syncQueryWrap">
-            <label id="syncQueryLabel" class="form-label">Nama Wilayah (Kabupaten / Kota / Provinsi / Kecamatan) <span class="text-brand-600">*</span></label>
-            <input type="text" id="syncQueryInput" name="query_value" required placeholder="Contoh: Pringsewu, Lampung, Bandar Lampung, Brebes" class="pp-input">
-            <div id="syncRegionExamples" class="flex flex-wrap items-center gap-1.5 mt-2">
-              <span class="text-[11px] text-slate-400 mr-1">Contoh cepat:</span>
-              {% for sample_wil in ['Pringsewu', 'Lampung', 'Bandar Lampung', 'Lampung Selatan', 'Brebes', 'Bandung'] %}
-              <button type="button" onclick="document.getElementById('syncQueryInput').value='{{ sample_wil }}'" class="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-600 text-[11px] font-medium transition">{{ sample_wil }}</button>
-              {% endfor %}
-            </div>
-            <p id="syncQueryHelp" class="text-xs text-slate-400 mt-1.5">Otomatis menarik seluruh sekolah pada jenjang &amp; wilayah tersebut (hingga 2.000 sekolah per tarikan) lalu menyimpannya ke JSON lokal.</p>
-          </div>
-
-          <div id="syncBatchWrap" class="hidden">
-            <label class="form-label">Jumlah Halaman Batch (20 sekolah / halaman)</label>
-            <input type="number" name="pages" value="15" min="1" max="50" class="pp-input">
-            <p class="text-xs text-slate-400 mt-1">Maksimal 50 halaman (1.000 sekolah) per proses agar tetap cepat dan stabil.</p>
+          <!-- Panel Mode 2: NPSN -->
+          <div id="crawlNpsnPanel" class="hidden space-y-2">
+            <label class="form-label">Masukkan NPSN Sekolah <span class="text-brand-600">*</span></label>
+            <input type="text" id="crawlNpsnInput" name="npsn" placeholder="Contoh: 10804852" class="pp-input">
+            <p class="text-xs text-slate-400">Mengambil detail resmi lengkap dari <code class="text-[11px]">/satpen/detail/{npsn}</code> termasuk Akreditasi, Email, Telepon, Website, dan Koordinat Lintang/Bujur.</p>
           </div>
         </div>
+
         <div class="app-modal-footer">
           <button type="button" data-modal-close="true" class="btn btn-secondary">Batal</button>
-          <button type="submit" data-loading-text="Menarik data API..." class="btn btn-primary">
-            <i class="fa-solid fa-cloud-arrow-down"></i> Mulai Sinkronisasi
+          <button type="submit" data-loading-text="Sedang crawl Kemendikdasmen..." class="btn btn-primary">
+            <i class="fa-solid fa-cloud-arrow-down"></i> Mulai Crawl Data
           </button>
         </div>
       </form>
@@ -445,6 +463,7 @@
           <div class="py-2 flex justify-between gap-4"><dt class="text-slate-500">Email</dt><dd id="dEmail" class="text-slate-700"></dd></div>
           <div class="py-2 flex justify-between gap-4"><dt class="text-slate-500">Website</dt><dd id="dWebsite" class="text-slate-700"></dd></div>
           <div class="py-2 flex justify-between gap-4"><dt class="text-slate-500">Koordinat GPS</dt><dd id="dGps" class="font-mono text-xs text-slate-700"></dd></div>
+          <div class="py-2 flex justify-between gap-4"><dt class="text-slate-500">Sumber Resmi</dt><dd><a id="dSourceLink" href="#" target="_blank" rel="noopener" class="text-xs font-semibold text-brand-600 hover:underline">Buka di Kemendikdasmen &rarr;</a></dd></div>
         </dl>
       </div>
       <div class="app-modal-footer">
@@ -457,48 +476,119 @@
 
 {% block extra_js %}
 <script>
-  function toggleSyncFields() {
-    const mode = document.getElementById("syncModeSelect").value;
-    const queryWrap = document.getElementById("syncQueryWrap");
-    const batchWrap = document.getElementById("syncBatchWrap");
-    const jenjangWrap = document.getElementById("syncJenjangStatusWrap");
-    const examples = document.getElementById("syncRegionExamples");
-    const label = document.getElementById("syncQueryLabel");
-    const input = document.getElementById("syncQueryInput");
-    const help = document.getElementById("syncQueryHelp");
+  let provincesLoaded = false;
 
-    if (mode === "batch") {
-      queryWrap.classList.add("hidden");
-      batchWrap.classList.remove("hidden");
-      jenjangWrap.classList.remove("hidden");
-      input.required = false;
-    } else if (mode === "region_jenjang") {
-      queryWrap.classList.remove("hidden");
-      batchWrap.classList.add("hidden");
-      jenjangWrap.classList.remove("hidden");
-      examples.classList.remove("hidden");
-      label.innerHTML = 'Nama Wilayah (Kabupaten / Kota / Provinsi / Kecamatan) <span class="text-brand-600">*</span>';
-      input.placeholder = "Contoh: Pringsewu, Lampung, Bandar Lampung, Brebes";
-      help.textContent = "Otomatis menarik seluruh sekolah pada jenjang & wilayah tersebut (hingga 2.000 sekolah per tarikan) lalu menyimpannya ke JSON lokal.";
-      input.required = true;
-    } else if (mode === "keyword") {
-      queryWrap.classList.remove("hidden");
-      batchWrap.classList.add("hidden");
-      jenjangWrap.classList.remove("hidden");
-      examples.classList.add("hidden");
-      label.textContent = "Kata Kunci Nama Sekolah";
-      input.placeholder = "Contoh: SMP Negeri 1 Pringsewu";
-      help.textContent = "Mencari dan menyimpan daftar sekolah yang sesuai kata kunci ke JSON lokal.";
-      input.required = true;
+  async function openCrawlModal() {
+    window.AppModal.open("#modalSyncApi");
+    if (!provincesLoaded) {
+      await loadProvinces();
+    }
+  }
+
+  function toggleCrawlMode() {
+    const mode = document.getElementById("crawlModeSelect").value;
+    const regionPanel = document.getElementById("crawlRegionPanel");
+    const npsnPanel = document.getElementById("crawlNpsnPanel");
+    const selProv = document.getElementById("selProvinsi");
+    const npsnInput = document.getElementById("crawlNpsnInput");
+
+    if (mode === "npsn") {
+      regionPanel.classList.add("hidden");
+      npsnPanel.classList.remove("hidden");
+      selProv.required = false;
+      npsnInput.required = true;
     } else {
-      queryWrap.classList.remove("hidden");
-      batchWrap.classList.add("hidden");
-      jenjangWrap.classList.add("hidden");
-      examples.classList.add("hidden");
-      label.textContent = "Masukkan NPSN Sekolah";
-      input.placeholder = "Contoh: 20326575";
-      help.textContent = "Mengambil data lengkap termasuk Provinsi, Kabupaten/Kota, Kecamatan, Akreditasi, Email, Telepon, dan Koordinat GPS.";
-      input.required = true;
+      regionPanel.classList.remove("hidden");
+      npsnPanel.classList.add("hidden");
+      selProv.required = true;
+      npsnInput.required = false;
+    }
+  }
+
+  async function loadProvinces() {
+    const sel = document.getElementById("selProvinsi");
+    sel.innerHTML = '<option value="">Memuat daftar provinsi...</option>';
+    try {
+      const res = await fetch("/superadmin/master-schools/regions?level=0");
+      const data = await res.json();
+      if (data.ok && data.items.length) {
+        sel.innerHTML = '<option value="">-- Pilih Provinsi --</option>';
+        data.items.forEach((p) => {
+          const opt = document.createElement("option");
+          opt.value = p.kode;
+          opt.textContent = p.nama;
+          sel.appendChild(opt);
+        });
+        provincesLoaded = true;
+      } else {
+        sel.innerHTML = '<option value="">Gagal memuat provinsi</option>';
+      }
+    } catch (e) {
+      sel.innerHTML = '<option value="">Koneksi ke Kemendikdasmen gagal</option>';
+    }
+  }
+
+  async function onProvinsiChange() {
+    const kodeProv = document.getElementById("selProvinsi").value;
+    const selKab = document.getElementById("selKabupaten");
+    const selKec = document.getElementById("selKecamatan");
+
+    selKec.innerHTML = '<option value="">Semua Kecamatan di Kab/Kota</option>';
+    selKec.disabled = true;
+
+    if (!kodeProv) {
+      selKab.innerHTML = '<option value="">Semua Kabupaten/Kota di Provinsi</option>';
+      selKab.disabled = true;
+      return;
+    }
+
+    selKab.innerHTML = '<option value="">Memuat Kabupaten/Kota...</option>';
+    selKab.disabled = true;
+    try {
+      const res = await fetch("/superadmin/master-schools/regions?level=1&kode=" + encodeURIComponent(kodeProv));
+      const data = await res.json();
+      selKab.innerHTML = '<option value="">Semua Kabupaten/Kota di Provinsi ini</option>';
+      if (data.ok && data.items.length) {
+        data.items.forEach((k) => {
+          const opt = document.createElement("option");
+          opt.value = k.kode;
+          opt.textContent = k.nama;
+          selKab.appendChild(opt);
+        });
+        selKab.disabled = false;
+      }
+    } catch (e) {
+      selKab.innerHTML = '<option value="">Gagal memuat Kabupaten/Kota</option>';
+    }
+  }
+
+  async function onKabupatenChange() {
+    const kodeKab = document.getElementById("selKabupaten").value;
+    const selKec = document.getElementById("selKecamatan");
+
+    if (!kodeKab) {
+      selKec.innerHTML = '<option value="">Semua Kecamatan di Kab/Kota</option>';
+      selKec.disabled = true;
+      return;
+    }
+
+    selKec.innerHTML = '<option value="">Memuat Kecamatan...</option>';
+    selKec.disabled = true;
+    try {
+      const res = await fetch("/superadmin/master-schools/regions?level=2&kode=" + encodeURIComponent(kodeKab));
+      const data = await res.json();
+      selKec.innerHTML = '<option value="">Semua Kecamatan di Kabupaten/Kota ini</option>';
+      if (data.ok && data.items.length) {
+        data.items.forEach((kc) => {
+          const opt = document.createElement("option");
+          opt.value = kc.kode;
+          opt.textContent = kc.nama;
+          selKec.appendChild(opt);
+        });
+        selKec.disabled = false;
+      }
+    } catch (e) {
+      selKec.innerHTML = '<option value="">Gagal memuat Kecamatan</option>';
     }
   }
 
@@ -551,7 +641,9 @@
     document.getElementById("dTelp").textContent = btn.dataset.telp || "-";
     document.getElementById("dEmail").textContent = btn.dataset.email || "-";
     document.getElementById("dWebsite").textContent = btn.dataset.website || "-";
-    document.getElementById("dGps").textContent = (btn.dataset.lintang && btn.dataset.bujur) ? (btn.dataset.lintang + ", " + btn.dataset.bujur) : "Belum tersedia (klik tombol Sync pada baris)";
+    document.getElementById("dGps").textContent = (btn.dataset.lintang && btn.dataset.bujur) ? (btn.dataset.lintang + ", " + btn.dataset.bujur) : "Belum tersedia (klik tombol Sync di baris)";
+    const srcLink = document.getElementById("dSourceLink");
+    srcLink.href = btn.dataset.source || ("https://referensi.data.kemendikdasmen.go.id/satpen/detail/" + (btn.dataset.npsn || ""));
     window.AppModal.open("#modalDetailSchool");
   }
 </script>
