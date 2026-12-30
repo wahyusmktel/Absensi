@@ -97,7 +97,8 @@
           {# SUPERADMIN #}
           {% if user.role.value == 'superadmin' %}
           <div class="pt-4 pb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Super Administrator</div>
-          {{ nav_link('/schools', 'fa-solid fa-school', 'Data Sekolah', 'schools', 'Tenant') }}
+          {{ nav_link('/schools', 'fa-solid fa-school', 'Sekolah Terdaftar', 'schools', 'Tenant') }}
+          {{ nav_link('/superadmin/master-schools', 'fa-solid fa-database', 'Data Pokok Sekolah RI', 'master_schools', 'JSON') }}
           {{ nav_link('/school/users', 'fa-solid fa-users-gear', 'Akun Pengguna', 'school_users') }}
           {{ nav_link('/audit-logs', 'fa-solid fa-shield-halved', 'Audit Log ISO', 'audit_logs', 'ISO') }}
           {% endif %}

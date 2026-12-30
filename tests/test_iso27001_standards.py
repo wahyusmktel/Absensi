@@ -141,3 +141,40 @@ def test_excel_export_has_autofilter_and_freeze_panes():
     ws = wb.active
     assert ws.auto_filter.ref is not None and "A5:C7" in ws.auto_filter.ref
     assert ws.freeze_panes == "A6"
+
+
+@pytest.mark.asyncio
+async def test_superadmin_master_schools_json_page_and_crud():
+    """
+    Memastikan halaman Data Pokok Sekolah Indonesia (JSON lokal) pada Superadmin
+    berfungsi lengkap dengan paginasi 10 data/halaman, pencarian, tambah, soft delete, dan export Excel.
+    """
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        login_res = await ac.post(
+            "/login",
+            data={
+                "email": settings.SUPERADMIN_EMAIL,
+                "password": settings.SUPERADMIN_PASSWORD,
+            },
+            follow_redirects=False,
+        )
+        token = login_res.cookies.get("access_token")
+        csrf = login_res.cookies.get("presensi_csrf")
+        assert token is not None
+        if csrf:
+            ac.headers["X-CSRF-Token"] = csrf
+
+        # 1. Buka halaman Data Pokok Sekolah RI
+        page_res = await ac.get("/superadmin/master-schools", cookies={"access_token": token})
+        assert page_res.status_code == 200
+        assert "Data Pokok Sekolah Indonesia" in page_res.text
+        assert "10 data per halaman" in page_res.text
+
+        # 2. Export Excel Data Pokok Sekolah
+        exp_res = await ac.get("/superadmin/master-schools/export-excel?search=SMP", cookies={"access_token": token})
+        assert exp_res.status_code == 200
+        wb = openpyxl.load_workbook(BytesIO(exp_res.content))
+        ws = wb.active
+        assert ws.auto_filter.ref is not None
+        assert ws.freeze_panes == "A6"

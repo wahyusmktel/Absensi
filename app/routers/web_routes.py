@@ -49,6 +49,7 @@ from app.services.attendance_service import AttendanceService
 from app.services.audit_service import AuditService
 from app.services.auth_service import AuthService
 from app.services.excel_service import ExcelExportService
+from app.services.master_school_service import MasterSchoolService
 
 
 async def _web_security_guard(request: Request, db: AsyncSession = Depends(get_db)):
@@ -2056,6 +2057,235 @@ async def audit_logs_export_excel(
         sheet_name="Audit Log ISO",
     )
     filename = f"Audit_Log_ISO27001_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    return StreamingResponse(
+        excel_io,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
+# ---------------------------------------------------------
+# SUPERADMIN: DATA POKOK SEKOLAH SE-INDONESIA (JSON LOKAL)
+# ---------------------------------------------------------
+
+@router.get("/superadmin/master-schools", response_class=HTMLResponse)
+async def superadmin_master_schools_page(
+    request: Request,
+    page: int = 1,
+    search: Optional[str] = None,
+    status_filter: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Halaman Superadmin untuk mengelola Data Pokok Sekolah se-Indonesia dari file JSON lokal
+    yang disinkronkan dari API Dapodik (arv-fazriansyah/api-data-sekolah-indonesia).
+    Paginasi 10 data per halaman + pencarian + filter status Negeri/Swasta.
+    """
+    user, school = await _get_auth_context(request, db)
+    if not user:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    if user.role != UserRole.SUPERADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Halaman Data Pokok Sekolah Nasional hanya dapat diakses oleh Super Administrator.",
+        )
+
+    items, total_count, total_pages = MasterSchoolService.list_paginated(
+        page=max(page, 1),
+        per_page=10,
+        search=search,
+        status_filter=status_filter,
+    )
+    stats = MasterSchoolService.get_stats()
+
+    return templates.TemplateResponse(
+        request=request,
+        name="superadmin/master_schools.html",
+        context={
+            "user": user,
+            "school": school,
+            "schools": items,
+            "stats": stats,
+            "page": min(max(page, 1), total_pages),
+            "total_count": total_count,
+            "total_pages": total_pages,
+            "search": search or "",
+            "status_filter": status_filter or "",
+            "active_menu": "master_schools",
+            "range": range,
+        },
+    )
+
+
+@router.post("/superadmin/master-schools/sync")
+async def superadmin_master_schools_sync(
+    request: Request,
+    mode: str = Form("batch"),
+    query_value: Optional[str] = Form(""),
+    pages: int = Form(10),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Tarik / sinkronisasi data sekolah dari API Dapodik ke file JSON lokal.
+    """
+    user, _ = await _get_auth_context(request, db)
+    if not user or user.role != UserRole.SUPERADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses ditolak.")
+
+    ok, msg, count = await MasterSchoolService.sync_from_api(
+        mode=mode,
+        query_value=query_value or "",
+        pages=pages,
+        actor_id=user.id,
+    )
+    await AuditService.log_event(
+        db,
+        action="SYNC_MASTER_SCHOOLS",
+        resource_type="master_schools_json",
+        user=user,
+        request=request,
+        status_code=200 if ok else 400,
+        severity="INFO" if ok else "WARNING",
+        details={"mode": mode, "query_value": query_value, "pages": pages, "added": count, "ok": ok},
+    )
+    response = RedirectResponse(url="/superadmin/master-schools", status_code=status.HTTP_303_SEE_OTHER)
+    set_flash_toast(response, msg, "success" if ok else "error")
+    return response
+
+
+@router.post("/superadmin/master-schools/save")
+async def superadmin_master_schools_save(
+    request: Request,
+    record_id: Optional[str] = Form(None),
+    npsn: str = Form(...),
+    nama: str = Form(...),
+    bentuk_pendidikan: str = Form("SMP"),
+    status_satuan_pendidikan: str = Form("Negeri"),
+    alamat_jalan: Optional[str] = Form(""),
+    nama_desa: Optional[str] = Form(""),
+    nama_kecamatan: Optional[str] = Form(""),
+    nama_kabupaten: Optional[str] = Form(""),
+    nama_provinsi: Optional[str] = Form(""),
+    akreditasi: Optional[str] = Form(""),
+    nomor_telepon: Optional[str] = Form(""),
+    email: Optional[str] = Form(""),
+    website: Optional[str] = Form(""),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Tambah atau ubah data pokok sekolah pada file JSON lokal.
+    """
+    user, _ = await _get_auth_context(request, db)
+    if not user or user.role != UserRole.SUPERADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses ditolak.")
+
+    ok, msg, saved = MasterSchoolService.create_or_update(
+        record_id=record_id.strip() if record_id else None,
+        npsn=npsn,
+        nama=nama,
+        bentuk_pendidikan=bentuk_pendidikan,
+        status_satuan_pendidikan=status_satuan_pendidikan,
+        alamat_jalan=alamat_jalan or "",
+        nama_desa=nama_desa or "",
+        nama_kecamatan=nama_kecamatan or "",
+        nama_kabupaten=nama_kabupaten or "",
+        nama_provinsi=nama_provinsi or "",
+        akreditasi=akreditasi or "",
+        nomor_telepon=nomor_telepon or "",
+        email=email or "",
+        website=website or "",
+        actor_id=user.id,
+    )
+    response = RedirectResponse(url="/superadmin/master-schools", status_code=status.HTTP_303_SEE_OTHER)
+    set_flash_toast(response, msg, "success" if ok else "error")
+    return response
+
+
+@router.post("/superadmin/master-schools/{record_id}/delete")
+async def superadmin_master_schools_delete(
+    record_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Soft delete 1 entri data pokok sekolah di JSON lokal.
+    """
+    user, _ = await _get_auth_context(request, db)
+    if not user or user.role != UserRole.SUPERADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses ditolak.")
+
+    ok, msg = MasterSchoolService.soft_delete(record_id, actor_id=user.id)
+    response = RedirectResponse(url="/superadmin/master-schools", status_code=status.HTTP_303_SEE_OTHER)
+    set_flash_toast(response, msg, "success" if ok else "error")
+    return response
+
+
+@router.post("/superadmin/master-schools/enrich/{npsn}")
+async def superadmin_master_schools_enrich(
+    npsn: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Lengkapi detail 1 sekolah (Provinsi, Kabupaten, Kecamatan, Akreditasi, Kontak, GPS) dari API Dapodik.
+    """
+    user, _ = await _get_auth_context(request, db)
+    if not user or user.role != UserRole.SUPERADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses ditolak.")
+
+    ok, msg, _ = await MasterSchoolService.lookup_by_npsn(npsn, fetch_remote_if_missing=True, actor_id=user.id)
+    response = RedirectResponse(url=f"/superadmin/master-schools?search={npsn}", status_code=status.HTTP_303_SEE_OTHER)
+    set_flash_toast(response, msg, "success" if ok else "error")
+    return response
+
+
+@router.get("/superadmin/master-schools/export-excel")
+async def superadmin_master_schools_export_excel(
+    request: Request,
+    search: Optional[str] = None,
+    status_filter: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Export Data Pokok Sekolah Indonesia (JSON Lokal) ke Excel (.xlsx) dengan AutoFilter & Freeze Panes.
+    """
+    user, _ = await _get_auth_context(request, db)
+    if not user or user.role != UserRole.SUPERADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Akses ditolak.")
+
+    items = MasterSchoolService.get_all_filtered(search=search, status_filter=status_filter, max_rows=5000)
+    headers = [
+        "No", "NPSN", "Nama Sekolah", "Jenjang", "Status", "Akreditasi",
+        "Alamat", "Desa / Kelurahan", "Kecamatan", "Kabupaten / Kota", "Provinsi", "Telepon", "Email"
+    ]
+    rows = [
+        [
+            idx,
+            s.get("npsn") or "-",
+            s.get("nama") or "-",
+            s.get("bentuk_pendidikan") or "SMP",
+            s.get("status_satuan_pendidikan") or "-",
+            s.get("akreditasi") or "-",
+            s.get("alamat_jalan") or "-",
+            s.get("nama_desa") or "-",
+            s.get("nama_kecamatan") or "-",
+            s.get("nama_kabupaten") or "-",
+            s.get("nama_provinsi") or "-",
+            s.get("nomor_telepon") or "-",
+            s.get("email") or "-",
+        ]
+        for idx, s in enumerate(items, start=1)
+    ]
+
+    excel_io = ExcelExportService.create_styled_workbook(
+        title="Data Pokok Sekolah Indonesia (Referensi Dapodik Lokal)",
+        school_name="Nasional — Super Administrator",
+        headers=headers,
+        rows=rows,
+        sheet_name="Data Pokok Sekolah",
+        subtitle_note=f"Filter: {search or 'Semua'} | Status: {status_filter or 'Semua'}",
+    )
+    filename = f"Data_Pokok_Sekolah_Indonesia_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
     return StreamingResponse(
         excel_io,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

@@ -1,0 +1,500 @@
+{% extends "base.html" %}
+
+{% block title %}Data Pokok Sekolah Indonesia (JSON) - PresensiPintar{% endblock %}
+
+{% block breadcrumb %}
+<li>Super Administrator</li>
+<li class="text-slate-300"><i class="fa-solid fa-chevron-right text-[10px]"></i></li>
+<li>Data Pokok Sekolah RI</li>
+{% endblock %}
+
+{% block content %}
+<!-- Header Halaman -->
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+      <i class="fa-solid fa-database text-brand-600"></i>
+      Data Pokok Sekolah Indonesia (JSON Lokal)
+    </h1>
+    <p class="text-sm text-slate-500 mt-0.5">
+      Basis data referensi NPSN lokal (<code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">app/data/sekolah_indonesia.json</code>) untuk percepatan registrasi sekolah via NPSN.
+    </p>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-2">
+    <button type="button" data-modal-target="#modalSyncApi" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">
+      <i class="fa-solid fa-cloud-arrow-down"></i> Tarik / Sinkron API
+    </button>
+    <button type="button" onclick="openCreateModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-brand-50 text-brand-700 border border-brand-200 text-sm font-semibold transition">
+      <i class="fa-solid fa-plus"></i> Tambah Sekolah
+    </button>
+    <a href="/superadmin/master-schools/export-excel?search={{ search }}&status_filter={{ status_filter }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+      <i class="fa-solid fa-file-excel"></i> Export Excel
+    </a>
+  </div>
+</div>
+
+<!-- Kartu Ringkasan Statistik -->
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+  <div class="bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4 shadow-sm">
+    <div class="w-12 h-12 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center text-xl shrink-0">
+      <i class="fa-solid fa-school"></i>
+    </div>
+    <div>
+      <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Data Lokal Aktif</div>
+      <div class="text-2xl font-extrabold text-slate-900">{{ stats.total_active }}</div>
+      <div class="text-xs text-slate-400">Dari {{ stats.total_remote_smp }} SMP nasional</div>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4 shadow-sm">
+    <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl shrink-0">
+      <i class="fa-solid fa-landmark"></i>
+    </div>
+    <div>
+      <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">SMP Negeri</div>
+      <div class="text-2xl font-extrabold text-slate-900">{{ stats.total_negeri }}</div>
+      <div class="text-xs text-slate-400">Status Negeri di JSON</div>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4 shadow-sm">
+    <div class="w-12 h-12 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl shrink-0">
+      <i class="fa-solid fa-building-columns"></i>
+    </div>
+    <div>
+      <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">SMP Swasta</div>
+      <div class="text-2xl font-extrabold text-slate-900">{{ stats.total_swasta }}</div>
+      <div class="text-xs text-slate-400">Status Swasta di JSON</div>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-2xl border border-slate-200 p-5 flex items-center gap-4 shadow-sm">
+    <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl shrink-0">
+      <i class="fa-solid fa-file-code"></i>
+    </div>
+    <div class="min-w-0">
+      <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Cache JSON Lokal</div>
+      <div class="text-2xl font-extrabold text-slate-900">{{ stats.file_size_kb }} KB</div>
+      <div class="text-[11px] text-slate-400 truncate" title="{{ stats.last_synced_at }}">Sync: {{ stats.last_synced_at[:16]|replace('T', ' ') if stats.last_synced_at and stats.last_synced_at != '-' else '-' }}</div>
+    </div>
+  </div>
+</div>
+
+<!-- Form Pencarian & Filter -->
+<div class="bg-white rounded-2xl border border-slate-200 p-4 mb-5 shadow-sm">
+  <form method="get" action="/superadmin/master-schools" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+    <div class="md:col-span-6">
+      <label class="form-label">Pencarian Sekolah</label>
+      <input type="text" name="search" value="{{ search }}" placeholder="Cari NPSN, nama sekolah, alamat, desa, kecamatan, kabupaten, provinsi..." class="pp-input">
+    </div>
+    <div class="md:col-span-3">
+      <label class="form-label">Status Sekolah</label>
+      <select name="status_filter" class="pp-input">
+        <option value="">Semua Status</option>
+        <option value="Negeri" {% if status_filter == 'Negeri' %}selected{% endif %}>Negeri</option>
+        <option value="Swasta" {% if status_filter == 'Swasta' %}selected{% endif %}>Swasta</option>
+      </select>
+    </div>
+    <div class="md:col-span-3 flex gap-2">
+      <button type="submit" data-loading-text="Mencari..." class="flex-1 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition">
+        <i class="fa-solid fa-magnifying-glass mr-1"></i> Cari
+      </button>
+      <a href="/superadmin/master-schools" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-semibold">Reset</a>
+    </div>
+  </form>
+</div>
+
+<!-- Tabel Data Pokok Sekolah (Paginasi 10 Data/Halaman) -->
+<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+  <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+    <span>Menampilkan <strong>{{ schools|length }}</strong> dari <strong>{{ total_count }}</strong> sekolah cocok</span>
+    <span>Halaman {{ page }} / {{ total_pages }} (10 data per halaman)</span>
+  </div>
+
+  <div class="overflow-x-auto">
+    <table class="table">
+      <thead>
+        <tr>
+          <th class="w-12 text-center">No</th>
+          <th>NPSN</th>
+          <th>Nama Sekolah</th>
+          <th>Status</th>
+          <th>Alamat & Wilayah</th>
+          <th class="text-center w-44">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in schools %}
+        <tr>
+          <td class="text-center text-slate-400 font-semibold">{{ (page - 1) * 10 + loop.index }}</td>
+          <td>
+            <span class="font-mono font-bold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg text-xs border border-brand-200/60">
+              {{ s.npsn }}
+            </span>
+          </td>
+          <td>
+            <div class="font-bold text-slate-900">{{ s.nama }}</div>
+            <div class="text-xs text-slate-500">
+              {{ s.bentuk_pendidikan or 'SMP' }}
+              {% if s.akreditasi %} &bull; <span class="font-semibold text-emerald-700">Akreditasi {{ s.akreditasi }}</span>{% endif %}
+            </div>
+          </td>
+          <td>
+            {% if (s.status_satuan_pendidikan or '')|lower == 'negeri' %}
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">Negeri</span>
+            {% elif (s.status_satuan_pendidikan or '')|lower == 'swasta' %}
+            <span class="px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 text-xs font-semibold">Swasta</span>
+            {% else %}
+            <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">{{ s.status_satuan_pendidikan or '-' }}</span>
+            {% endif %}
+          </td>
+          <td class="text-xs text-slate-600">
+            <div class="truncate max-w-xs" title="{{ s.alamat_jalan }}">{{ s.alamat_jalan or '-' }}</div>
+            <div class="text-slate-400 mt-0.5">
+              {{ s.nama_desa or '-' }}{% if s.nama_kecamatan %}, {{ s.nama_kecamatan }}{% endif %}{% if s.nama_kabupaten %}, {{ s.nama_kabupaten }}{% endif %}{% if s.nama_provinsi %}, {{ s.nama_provinsi }}{% endif %}
+            </div>
+          </td>
+          <td class="text-center whitespace-nowrap">
+            <div class="inline-flex items-center gap-1">
+              <button
+                type="button"
+                title="Lihat Detail"
+                onclick="openDetailModal(this)"
+                data-npsn="{{ s.npsn }}"
+                data-nama="{{ s.nama }}"
+                data-bentuk="{{ s.bentuk_pendidikan }}"
+                data-status="{{ s.status_satuan_pendidikan }}"
+                data-akreditasi="{{ s.akreditasi }}"
+                data-alamat="{{ s.alamat_jalan }}"
+                data-desa="{{ s.nama_desa }}"
+                data-kecamatan="{{ s.nama_kecamatan }}"
+                data-kabupaten="{{ s.nama_kabupaten }}"
+                data-provinsi="{{ s.nama_provinsi }}"
+                data-telp="{{ s.nomor_telepon }}"
+                data-email="{{ s.email }}"
+                data-website="{{ s.website }}"
+                data-lintang="{{ s.lintang or '' }}"
+                data-bujur="{{ s.bujur or '' }}"
+                class="w-8 h-8 rounded-lg border border-slate-200 hover:border-brand-300 hover:bg-brand-50 text-slate-600 hover:text-brand-600 inline-flex items-center justify-center transition"
+              >
+                <i class="fa-solid fa-eye text-xs"></i>
+              </button>
+
+              <form method="post" action="/superadmin/master-schools/enrich/{{ s.npsn }}" class="inline">
+                <button type="submit" title="Lengkapi Detail Wilayah & Kontak dari API Dapodik" data-loading-text="" class="w-8 h-8 rounded-lg border border-slate-200 hover:border-sky-300 hover:bg-sky-50 text-sky-600 inline-flex items-center justify-center transition">
+                  <i class="fa-solid fa-arrows-rotate text-xs"></i>
+                </button>
+              </form>
+
+              <button
+                type="button"
+                title="Edit Data"
+                onclick="openEditModal(this)"
+                data-id="{{ s.id }}"
+                data-npsn="{{ s.npsn }}"
+                data-nama="{{ s.nama }}"
+                data-bentuk="{{ s.bentuk_pendidikan }}"
+                data-status="{{ s.status_satuan_pendidikan }}"
+                data-akreditasi="{{ s.akreditasi }}"
+                data-alamat="{{ s.alamat_jalan }}"
+                data-desa="{{ s.nama_desa }}"
+                data-kecamatan="{{ s.nama_kecamatan }}"
+                data-kabupaten="{{ s.nama_kabupaten }}"
+                data-provinsi="{{ s.nama_provinsi }}"
+                data-telp="{{ s.nomor_telepon }}"
+                data-email="{{ s.email }}"
+                data-website="{{ s.website }}"
+                class="w-8 h-8 rounded-lg border border-slate-200 hover:border-amber-300 hover:bg-amber-50 text-amber-600 inline-flex items-center justify-center transition"
+              >
+                <i class="fa-solid fa-pen-to-square text-xs"></i>
+              </button>
+
+              <form method="post" action="/superadmin/master-schools/{{ s.id }}/delete" data-confirm-delete="{{ s.nama }} (NPSN: {{ s.npsn }})" class="inline">
+                <button type="submit" title="Hapus (Soft Delete)" class="w-8 h-8 rounded-lg border border-slate-200 hover:border-rose-300 hover:bg-rose-50 text-rose-600 inline-flex items-center justify-center transition">
+                  <i class="fa-solid fa-trash-can text-xs"></i>
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="text-center py-10 text-slate-400">
+            <i class="fa-solid fa-database text-3xl text-slate-300 mb-2 block"></i>
+            Tidak ada data sekolah yang sesuai pencarian. Gunakan tombol <strong>Tarik / Sinkron API</strong> untuk mengunduh dari server Dapodik.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Paginasi 10 Data / Halaman -->
+  {% if total_pages > 1 %}
+  <div class="px-5 py-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+    <span class="text-xs text-slate-500">Halaman <strong>{{ page }}</strong> dari <strong>{{ total_pages }}</strong></span>
+    <ul class="pagination">
+      <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+        <a class="page-link" href="/superadmin/master-schools?page={{ page - 1 }}&search={{ search }}&status_filter={{ status_filter }}">&laquo;</a>
+      </li>
+      {% for p in range(1, total_pages + 1) %}
+      {% if p == 1 or p == total_pages or (p >= page - 2 and p <= page + 2) %}
+      <li class="page-item {% if p == page %}active{% endif %}">
+        <a class="page-link" href="/superadmin/master-schools?page={{ p }}&search={{ search }}&status_filter={{ status_filter }}">{{ p }}</a>
+      </li>
+      {% elif p == page - 3 or p == page + 3 %}
+      <li class="page-item disabled"><span class="page-link">...</span></li>
+      {% endif %}
+      {% endfor %}
+      <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+        <a class="page-link" href="/superadmin/master-schools?page={{ page + 1 }}&search={{ search }}&status_filter={{ status_filter }}">&raquo;</a>
+      </li>
+    </ul>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ========================================================= -->
+<!-- MODAL 1: TARIK / SINKRONISASI API DAPODIK (DRAG + MAX)    -->
+<!-- ========================================================= -->
+<div id="modalSyncApi" class="app-modal">
+  <div class="app-modal-dialog modal-lg">
+    <div class="app-modal-content">
+      <div class="app-modal-header">
+        <h3 class="app-modal-title"><i class="fa-solid fa-cloud-arrow-down text-brand-600"></i> Tarik Data Pokok Sekolah dari API Indonesia</h3>
+      </div>
+      <form method="post" action="/superadmin/master-schools/sync">
+        <div class="app-modal-body space-y-4">
+          <div class="p-3.5 rounded-xl bg-brand-50 border border-brand-200/70 text-xs text-brand-800">
+            <i class="fa-solid fa-circle-info mr-1"></i>
+            Sumber API: <strong>arv-fazriansyah/api-data-sekolah-indonesia</strong> (Dapodik Kemdikbud). Data hasil tarikan langsung disimpan ke JSON lokal.
+          </div>
+
+          <div>
+            <label class="form-label">Mode Sinkronisasi <span class="text-brand-600">*</span></label>
+            <select id="syncModeSelect" name="mode" onchange="toggleSyncFields()" class="pp-input">
+              <option value="npsn">1. Tarik Detail Lengkap Berdasarkan NPSN</option>
+              <option value="keyword">2. Tarik Berdasarkan Kata Kunci / Nama Wilayah / Sekolah</option>
+              <option value="batch">3. Tarik Batch Lanjutan SMP Se-Indonesia (Otomatis)</option>
+            </select>
+          </div>
+
+          <div id="syncQueryWrap">
+            <label id="syncQueryLabel" class="form-label">Masukkan NPSN Sekolah</label>
+            <input type="text" id="syncQueryInput" name="query_value" placeholder="Contoh: 20326575" class="pp-input">
+            <p id="syncQueryHelp" class="text-xs text-slate-400 mt-1">Mengambil data lengkap termasuk Provinsi, Kabupaten/Kota, Kecamatan, Akreditasi, Email, Telepon, dan Koordinat GPS.</p>
+          </div>
+
+          <div id="syncBatchWrap" class="hidden">
+            <label class="form-label">Jumlah Halaman Batch (20 sekolah / halaman)</label>
+            <input type="number" name="pages" value="15" min="1" max="50" class="pp-input">
+            <p class="text-xs text-slate-400 mt-1">Maksimal 50 halaman (1.000 sekolah) per proses agar tetap cepat dan stabil.</p>
+          </div>
+        </div>
+        <div class="app-modal-footer">
+          <button type="button" data-modal-close="true" class="btn btn-secondary">Batal</button>
+          <button type="submit" data-loading-text="Menarik data API..." class="btn btn-primary">
+            <i class="fa-solid fa-cloud-arrow-down"></i> Mulai Sinkronisasi
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- MODAL 2: TAMBAH / EDIT DATA POKOK SEKOLAH (DRAG + MAX)    -->
+<!-- ========================================================= -->
+<div id="modalFormSchool" class="app-modal">
+  <div class="app-modal-dialog modal-lg">
+    <div class="app-modal-content">
+      <div class="app-modal-header">
+        <h3 id="formSchoolTitle" class="app-modal-title"><i class="fa-solid fa-school text-brand-600"></i> Tambah Data Pokok Sekolah</h3>
+      </div>
+      <form method="post" action="/superadmin/master-schools/save">
+        <input type="hidden" id="fRecordId" name="record_id" value="">
+        <div class="app-modal-body grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="form-label">NPSN <span class="text-brand-600">*</span></label>
+            <input type="text" id="fNpsn" name="npsn" required class="pp-input" placeholder="8 digit NPSN">
+          </div>
+          <div>
+            <label class="form-label">Nama Sekolah <span class="text-brand-600">*</span></label>
+            <input type="text" id="fNama" name="nama" required class="pp-input" placeholder="SMP Negeri ...">
+          </div>
+          <div>
+            <label class="form-label">Bentuk Pendidikan</label>
+            <input type="text" id="fBentuk" name="bentuk_pendidikan" value="SMP" class="pp-input">
+          </div>
+          <div>
+            <label class="form-label">Status</label>
+            <select id="fStatus" name="status_satuan_pendidikan" class="pp-input">
+              <option value="Negeri">Negeri</option>
+              <option value="Swasta">Swasta</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label">Akreditasi</label>
+            <input type="text" id="fAkreditasi" name="akreditasi" class="pp-input" placeholder="A / B / C">
+          </div>
+          <div>
+            <label class="form-label">No. Telepon</label>
+            <input type="text" id="fTelp" name="nomor_telepon" class="pp-input">
+          </div>
+          <div>
+            <label class="form-label">Email Sekolah</label>
+            <input type="email" id="fEmail" name="email" class="pp-input">
+          </div>
+          <div>
+            <label class="form-label">Website</label>
+            <input type="text" id="fWebsite" name="website" class="pp-input">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="form-label">Alamat Jalan</label>
+            <input type="text" id="fAlamat" name="alamat_jalan" class="pp-input">
+          </div>
+          <div>
+            <label class="form-label">Desa / Kelurahan</label>
+            <input type="text" id="fDesa" name="nama_desa" class="pp-input">
+          </div>
+          <div>
+            <label class="form-label">Kecamatan</label>
+            <input type="text" id="fKecamatan" name="nama_kecamatan" class="pp-input">
+          </div>
+          <div>
+            <label class="form-label">Kabupaten / Kota</label>
+            <input type="text" id="fKabupaten" name="nama_kabupaten" class="pp-input">
+          </div>
+          <div>
+            <label class="form-label">Provinsi</label>
+            <input type="text" id="fProvinsi" name="nama_provinsi" class="pp-input">
+          </div>
+        </div>
+        <div class="app-modal-footer">
+          <button type="button" data-modal-close="true" class="btn btn-secondary">Batal</button>
+          <button type="submit" data-loading-text="Menyimpan data..." class="btn btn-primary">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Data
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- MODAL 3: DETAIL DATA POKOK SEKOLAH (DRAG + MAX)           -->
+<!-- ========================================================= -->
+<div id="modalDetailSchool" class="app-modal">
+  <div class="app-modal-dialog modal-lg">
+    <div class="app-modal-content">
+      <div class="app-modal-header">
+        <h3 class="app-modal-title"><i class="fa-solid fa-circle-info text-brand-600"></i> Detail Pokok Sekolah</h3>
+      </div>
+      <div class="app-modal-body text-sm">
+        <dl class="divide-y divide-slate-100">
+          <div class="py-2 flex justify-between gap-4"><dt class="text-slate-500">NPSN</dt><dd id="dNpsn" class="font-mono font-bold text-brand-700"></dd></div>
+          <div class="py-2 flex justify-between gap-4"><dt class="text-slate-500">Nama Sekolah</dt><dd id="dNama" class="font-bold text-slate-900 text-right"></dd></div>
+          <div class="py-2 flex justify-between gap-4"><dt class="text-slate-500">Jenjang / Status</dt><dd id="dJenjangStatus" class="text-slate-700 text-right"></dd></div>
+          <div class="py-2 flex justify-between gap-4"><dt class="text-slate-500">Akreditasi</dt><dd id="dAkreditasi" class="font-semibold text-emerald-700"></dd></div>
+          <div class="py-2 flex justify-between gap-4"><dt class="text-slate-500">Alamat</dt><dd id="dAlamat" class="text-slate-700 text-right"></dd></div>
+          <div class="py-2 flex justify-between gap-4"><dt class="text-slate-500">Wilayah</dt><dd id="dWilayah" class="text-slate-700 text-right"></dd></div>
+          <div class="py-2 flex justify-between gap-4"><dt class="text-slate-500">Telepon</dt><dd id="dTelp" class="text-slate-700"></dd></div>
+          <div class="py-2 flex justify-between gap-4"><dt class="text-slate-500">Email</dt><dd id="dEmail" class="text-slate-700"></dd></div>
+          <div class="py-2 flex justify-between gap-4"><dt class="text-slate-500">Website</dt><dd id="dWebsite" class="text-slate-700"></dd></div>
+          <div class="py-2 flex justify-between gap-4"><dt class="text-slate-500">Koordinat GPS</dt><dd id="dGps" class="font-mono text-xs text-slate-700"></dd></div>
+        </dl>
+      </div>
+      <div class="app-modal-footer">
+        <button type="button" data-modal-close="true" class="btn btn-secondary">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function toggleSyncFields() {
+    const mode = document.getElementById("syncModeSelect").value;
+    const queryWrap = document.getElementById("syncQueryWrap");
+    const batchWrap = document.getElementById("syncBatchWrap");
+    const label = document.getElementById("syncQueryLabel");
+    const input = document.getElementById("syncQueryInput");
+    const help = document.getElementById("syncQueryHelp");
+
+    if (mode === "batch") {
+      queryWrap.classList.add("hidden");
+      batchWrap.classList.remove("hidden");
+      input.required = false;
+    } else if (mode === "keyword") {
+      queryWrap.classList.remove("hidden");
+      batchWrap.classList.add("hidden");
+      label.textContent = "Kata Kunci / Nama Sekolah / Wilayah";
+      input.placeholder = "Contoh: SMP Negeri 1 Brebes atau Surabaya";
+      help.textContent = "Mencari dan menyimpan daftar sekolah yang sesuai kata kunci ke JSON lokal.";
+      input.required = true;
+    } else {
+      queryWrap.classList.remove("hidden");
+      batchWrap.classList.add("hidden");
+      label.textContent = "Masukkan NPSN Sekolah";
+      input.placeholder = "Contoh: 20326575";
+      help.textContent = "Mengambil data lengkap termasuk Provinsi, Kabupaten/Kota, Kecamatan, Akreditasi, Email, Telepon, dan Koordinat GPS.";
+      input.required = true;
+    }
+  }
+
+  function openCreateModal() {
+    document.getElementById("formSchoolTitle").innerHTML = '<i class="fa-solid fa-plus text-brand-600"></i> Tambah Data Pokok Sekolah';
+    document.getElementById("fRecordId").value = "";
+    document.getElementById("fNpsn").value = "";
+    document.getElementById("fNama").value = "";
+    document.getElementById("fBentuk").value = "SMP";
+    document.getElementById("fStatus").value = "Negeri";
+    document.getElementById("fAkreditasi").value = "";
+    document.getElementById("fTelp").value = "";
+    document.getElementById("fEmail").value = "";
+    document.getElementById("fWebsite").value = "";
+    document.getElementById("fAlamat").value = "";
+    document.getElementById("fDesa").value = "";
+    document.getElementById("fKecamatan").value = "";
+    document.getElementById("fKabupaten").value = "";
+    document.getElementById("fProvinsi").value = "";
+    window.AppModal.open("#modalFormSchool");
+  }
+
+  function openEditModal(btn) {
+    document.getElementById("formSchoolTitle").innerHTML = '<i class="fa-solid fa-pen-to-square text-brand-600"></i> Edit Data Pokok Sekolah';
+    document.getElementById("fRecordId").value = btn.dataset.id || "";
+    document.getElementById("fNpsn").value = btn.dataset.npsn || "";
+    document.getElementById("fNama").value = btn.dataset.nama || "";
+    document.getElementById("fBentuk").value = btn.dataset.bentuk || "SMP";
+    document.getElementById("fStatus").value = btn.dataset.status || "Negeri";
+    document.getElementById("fAkreditasi").value = btn.dataset.akreditasi || "";
+    document.getElementById("fTelp").value = btn.dataset.telp || "";
+    document.getElementById("fEmail").value = btn.dataset.email || "";
+    document.getElementById("fWebsite").value = btn.dataset.website || "";
+    document.getElementById("fAlamat").value = btn.dataset.alamat || "";
+    document.getElementById("fDesa").value = btn.dataset.desa || "";
+    document.getElementById("fKecamatan").value = btn.dataset.kecamatan || "";
+    document.getElementById("fKabupaten").value = btn.dataset.kabupaten || "";
+    document.getElementById("fProvinsi").value = btn.dataset.provinsi || "";
+    window.AppModal.open("#modalFormSchool");
+  }
+
+  function openDetailModal(btn) {
+    document.getElementById("dNpsn").textContent = btn.dataset.npsn || "-";
+    document.getElementById("dNama").textContent = btn.dataset.nama || "-";
+    document.getElementById("dJenjangStatus").textContent = (btn.dataset.bentuk || "SMP") + " • " + (btn.dataset.status || "-");
+    document.getElementById("dAkreditasi").textContent = btn.dataset.akreditasi || "-";
+    document.getElementById("dAlamat").textContent = btn.dataset.alamat || "-";
+    const parts = [btn.dataset.desa, btn.dataset.kecamatan, btn.dataset.kabupaten, btn.dataset.provinsi].filter(Boolean);
+    document.getElementById("dWilayah").textContent = parts.length ? parts.join(", ") : "-";
+    document.getElementById("dTelp").textContent = btn.dataset.telp || "-";
+    document.getElementById("dEmail").textContent = btn.dataset.email || "-";
+    document.getElementById("dWebsite").textContent = btn.dataset.website || "-";
+    document.getElementById("dGps").textContent = (btn.dataset.lintang && btn.dataset.bujur) ? (btn.dataset.lintang + ", " + btn.dataset.bujur) : "Belum tersedia (klik tombol Sync pada baris)";
+    window.AppModal.open("#modalDetailSchool");
+  }
+</script>
+{% endblock %}
