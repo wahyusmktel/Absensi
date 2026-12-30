@@ -77,7 +77,7 @@ html, body {
 
 .app-modal-dialog.modal-xl,
 .modal-dialog.modal-xl {
-  max-width: 64rem;
+  max-width: 68rem;
 }
 
 .app-modal-dialog.is-maximized,
@@ -97,13 +97,23 @@ html, body {
   box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.18);
   display: flex;
   flex-direction: column;
-  max-height: 100%;
+  max-height: 90vh;
+  overflow: hidden;
+}
+
+.app-modal-content > form,
+.modal-content > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: hidden;
 }
 
 .app-modal-dialog.is-maximized .app-modal-content,
 .modal-dialog.is-maximized .modal-content {
   height: 100%;
+  max-height: 100%;
 }
 
 .app-modal-header,
@@ -117,6 +127,7 @@ html, body {
   border-bottom: 1px solid #f1f5f9;
   cursor: move;
   user-select: none;
+  flex-shrink: 0;
 }
 
 .app-modal-title,
@@ -160,7 +171,15 @@ html, body {
 .modal-body {
   padding: 1.25rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
   flex: 1 1 auto;
+  min-height: 0;
+  max-height: calc(90vh - 8.5rem);
+}
+
+.app-modal-dialog.is-maximized .app-modal-body,
+.modal-dialog.is-maximized .modal-body {
+  max-height: none;
 }
 
 .app-modal-footer,
@@ -172,6 +191,7 @@ html, body {
   padding: 0.875rem 1.25rem;
   background-color: #f8fafc;
   border-top: 1px solid #f1f5f9;
+  flex-shrink: 0;
 }
 
 @keyframes modalShake {
