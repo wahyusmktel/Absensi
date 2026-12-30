@@ -49,7 +49,9 @@ html, body {
   display: none;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: 0.75rem;
+  height: 100vh;
+  height: 100dvh;
   background-color: rgba(15, 23, 42, 0.45);
   backdrop-filter: blur(2px);
 }
@@ -64,7 +66,8 @@ html, body {
   position: relative;
   width: 100%;
   max-width: 36rem;
-  max-height: 90vh;
+  max-height: calc(100vh - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
   display: flex;
   flex-direction: column;
   transition: width 0.2s ease, max-width 0.2s ease, height 0.2s ease;
@@ -82,10 +85,12 @@ html, body {
 
 .app-modal-dialog.is-maximized,
 .modal-dialog.is-maximized {
-  max-width: calc(100vw - 2rem) !important;
-  width: calc(100vw - 2rem) !important;
-  height: calc(100vh - 2rem) !important;
-  max-height: calc(100vh - 2rem) !important;
+  max-width: calc(100vw - 1rem) !important;
+  width: calc(100vw - 1rem) !important;
+  height: calc(100vh - 1rem) !important;
+  height: calc(100dvh - 1rem) !important;
+  max-height: calc(100vh - 1rem) !important;
+  max-height: calc(100dvh - 1rem) !important;
   transform: translate(0px, 0px) !important;
 }
 
@@ -97,7 +102,9 @@ html, body {
   box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.18);
   display: flex;
   flex-direction: column;
-  max-height: 90vh;
+  max-height: calc(100vh - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -107,6 +114,7 @@ html, body {
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
+  max-height: 100%;
   overflow: hidden;
 }
 
@@ -122,7 +130,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 1rem 1.25rem;
+  padding: 0.9rem 1.25rem;
   background-color: #ffffff;
   border-bottom: 1px solid #f1f5f9;
   cursor: move;
@@ -169,17 +177,13 @@ html, body {
 
 .app-modal-body,
 .modal-body {
+  display: block;
   padding: 1.25rem;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   flex: 1 1 auto;
   min-height: 0;
-  max-height: calc(90vh - 8.5rem);
-}
-
-.app-modal-dialog.is-maximized .app-modal-body,
-.modal-dialog.is-maximized .modal-body {
-  max-height: none;
 }
 
 .app-modal-footer,
@@ -188,7 +192,7 @@ html, body {
   align-items: center;
   justify-content: flex-end;
   gap: 0.625rem;
-  padding: 0.875rem 1.25rem;
+  padding: 0.85rem 1.25rem;
   background-color: #f8fafc;
   border-top: 1px solid #f1f5f9;
   flex-shrink: 0;

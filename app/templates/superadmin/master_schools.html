@@ -23,28 +23,14 @@
 
 {% block content %}
 <!-- Header Halaman -->
-<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-  <div>
-    <h1 class="text-xl font-extrabold text-slate-900 flex items-center gap-2">
-      <i class="fa-solid fa-database text-brand-600"></i>
-      Data Pokok Sekolah Indonesia (Resmi Kemendikdasmen)
-    </h1>
-    <p class="text-sm text-slate-500 mt-0.5">
-      Crawl real-time langsung dari <a href="https://referensi.data.kemendikdasmen.go.id/satpen/dikdas/000000/0" target="_blank" rel="noopener" class="font-semibold text-brand-600 hover:underline">referensi.data.kemendikdasmen.go.id</a> ke JSON lokal (<code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">app/data/sekolah_indonesia.json</code>).
-    </p>
-  </div>
-
-  <div class="flex flex-wrap items-center gap-2">
-    <button type="button" onclick="openCrawlModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm transition">
-      <i class="fa-solid fa-cloud-arrow-down"></i> Crawl Kemendikdasmen
-    </button>
-    <button type="button" onclick="openCreateModal()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-brand-50 text-brand-700 border border-brand-200 text-sm font-semibold transition">
-      <i class="fa-solid fa-plus"></i> Tambah Manual
-    </button>
-    <a id="btnExportExcel" href="/superadmin/master-schools/export-excel?search={{ search }}&status_filter={{ status_filter }}&jenjang={{ jenjang }}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
-      <i class="fa-solid fa-file-excel"></i> Export Excel
-    </a>
-  </div>
+<div class="mb-6">
+  <h1 class="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+    <i class="fa-solid fa-database text-brand-600"></i>
+    Data Pokok Sekolah Indonesia (Resmi Kemendikdasmen)
+  </h1>
+  <p class="text-sm text-slate-500 mt-0.5">
+    Crawl real-time langsung dari <a href="https://referensi.data.kemendikdasmen.go.id/satpen/dikdas/000000/0" target="_blank" rel="noopener" class="font-semibold text-brand-600 hover:underline">referensi.data.kemendikdasmen.go.id</a> ke JSON lokal (<code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">app/data/sekolah_indonesia.json</code>).
+  </p>
 </div>
 
 <!-- Kartu Ringkasan Statistik (Diperbarui Real-Time via SPA) -->
@@ -136,9 +122,28 @@
     <div class="h-full w-1/2 bg-brand-600 animate-pulse rounded-r-full"></div>
   </div>
 
-  <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-    <span id="spaTableSummary">Menampilkan <strong>{{ schools|length }}</strong> dari <strong>{{ total_count }}</strong> sekolah cocok</span>
-    <span id="spaPageSummary">Halaman {{ page }} / {{ total_pages }} (10 data per halaman)</span>
+  <!-- Toolbar Tepat di Atas Tabel: Ringkasan + Button Group Aksi -->
+  <div class="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex flex-col text-xs text-slate-500">
+      <span id="spaTableSummary">Menampilkan <strong>{{ schools|length }}</strong> dari <strong>{{ total_count }}</strong> sekolah cocok</span>
+      <span id="spaPageSummary" class="text-[11px] text-slate-400 mt-0.5">Halaman {{ page }} / {{ total_pages }} (10 data per halaman)</span>
+    </div>
+
+    <!-- Button Group Rapi Tepat di Atas Tabel -->
+    <div class="inline-flex flex-wrap sm:flex-nowrap rounded-xl overflow-hidden border border-slate-200 shadow-sm divide-y sm:divide-y-0 sm:divide-x divide-slate-200 w-full sm:w-auto" role="group" aria-label="Aksi Data Pokok Sekolah">
+      <button type="button" onclick="openCrawlModal()" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">
+        <i class="fa-solid fa-cloud-arrow-down"></i>
+        <span>Crawl Kemendikdasmen</span>
+      </button>
+      <button type="button" onclick="openCreateModal()" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-white hover:bg-brand-50 text-brand-700 text-xs font-semibold transition">
+        <i class="fa-solid fa-plus"></i>
+        <span>Tambah Manual</span>
+      </button>
+      <a id="btnExportExcel" href="/superadmin/master-schools/export-excel?search={{ search }}&status_filter={{ status_filter }}&jenjang={{ jenjang }}" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+        <i class="fa-solid fa-file-excel"></i>
+        <span>Export Excel</span>
+      </a>
+    </div>
   </div>
 
   <div class="overflow-x-auto">
@@ -370,61 +375,63 @@
       </div>
       <form id="spaSaveSchoolForm" onsubmit="submitSaveSchoolSPA(event)">
         <input type="hidden" id="fRecordId" name="record_id" value="">
-        <div class="app-modal-body grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="form-label">NPSN <span class="text-brand-600">*</span></label>
-            <input type="text" id="fNpsn" name="npsn" required class="pp-input" placeholder="8 digit NPSN">
-          </div>
-          <div>
-            <label class="form-label">Nama Sekolah <span class="text-brand-600">*</span></label>
-            <input type="text" id="fNama" name="nama" required class="pp-input" placeholder="SMP Negeri ...">
-          </div>
-          <div>
-            <label class="form-label">Bentuk Pendidikan</label>
-            <input type="text" id="fBentuk" name="bentuk_pendidikan" value="SMP" class="pp-input">
-          </div>
-          <div>
-            <label class="form-label">Status</label>
-            <select id="fStatus" name="status_satuan_pendidikan" class="pp-input">
-              <option value="Negeri">Negeri</option>
-              <option value="Swasta">Swasta</option>
-            </select>
-          </div>
-          <div>
-            <label class="form-label">Akreditasi</label>
-            <input type="text" id="fAkreditasi" name="akreditasi" class="pp-input" placeholder="A / B / C">
-          </div>
-          <div>
-            <label class="form-label">No. Telepon</label>
-            <input type="text" id="fTelp" name="nomor_telepon" class="pp-input">
-          </div>
-          <div>
-            <label class="form-label">Email Sekolah</label>
-            <input type="email" id="fEmail" name="email" class="pp-input">
-          </div>
-          <div>
-            <label class="form-label">Website</label>
-            <input type="text" id="fWebsite" name="website" class="pp-input">
-          </div>
-          <div class="sm:col-span-2">
-            <label class="form-label">Alamat Jalan</label>
-            <input type="text" id="fAlamat" name="alamat_jalan" class="pp-input">
-          </div>
-          <div>
-            <label class="form-label">Desa / Kelurahan</label>
-            <input type="text" id="fDesa" name="nama_desa" class="pp-input">
-          </div>
-          <div>
-            <label class="form-label">Kecamatan</label>
-            <input type="text" id="fKecamatan" name="nama_kecamatan" class="pp-input">
-          </div>
-          <div>
-            <label class="form-label">Kabupaten / Kota</label>
-            <input type="text" id="fKabupaten" name="nama_kabupaten" class="pp-input">
-          </div>
-          <div>
-            <label class="form-label">Provinsi</label>
-            <input type="text" id="fProvinsi" name="nama_provinsi" class="pp-input">
+        <div class="app-modal-body">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="form-label">NPSN <span class="text-brand-600">*</span></label>
+              <input type="text" id="fNpsn" name="npsn" required class="pp-input" placeholder="8 digit NPSN">
+            </div>
+            <div>
+              <label class="form-label">Nama Sekolah <span class="text-brand-600">*</span></label>
+              <input type="text" id="fNama" name="nama" required class="pp-input" placeholder="SMP Negeri ...">
+            </div>
+            <div>
+              <label class="form-label">Bentuk Pendidikan</label>
+              <input type="text" id="fBentuk" name="bentuk_pendidikan" value="SMP" class="pp-input">
+            </div>
+            <div>
+              <label class="form-label">Status</label>
+              <select id="fStatus" name="status_satuan_pendidikan" class="pp-input">
+                <option value="Negeri">Negeri</option>
+                <option value="Swasta">Swasta</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label">Akreditasi</label>
+              <input type="text" id="fAkreditasi" name="akreditasi" class="pp-input" placeholder="A / B / C">
+            </div>
+            <div>
+              <label class="form-label">No. Telepon</label>
+              <input type="text" id="fTelp" name="nomor_telepon" class="pp-input">
+            </div>
+            <div>
+              <label class="form-label">Email Sekolah</label>
+              <input type="email" id="fEmail" name="email" class="pp-input">
+            </div>
+            <div>
+              <label class="form-label">Website</label>
+              <input type="text" id="fWebsite" name="website" class="pp-input">
+            </div>
+            <div class="sm:col-span-2">
+              <label class="form-label">Alamat Jalan</label>
+              <input type="text" id="fAlamat" name="alamat_jalan" class="pp-input">
+            </div>
+            <div>
+              <label class="form-label">Desa / Kelurahan</label>
+              <input type="text" id="fDesa" name="nama_desa" class="pp-input">
+            </div>
+            <div>
+              <label class="form-label">Kecamatan</label>
+              <input type="text" id="fKecamatan" name="nama_kecamatan" class="pp-input">
+            </div>
+            <div>
+              <label class="form-label">Kabupaten / Kota</label>
+              <input type="text" id="fKabupaten" name="nama_kabupaten" class="pp-input">
+            </div>
+            <div>
+              <label class="form-label">Provinsi</label>
+              <input type="text" id="fProvinsi" name="nama_provinsi" class="pp-input">
+            </div>
           </div>
         </div>
         <div class="app-modal-footer">
