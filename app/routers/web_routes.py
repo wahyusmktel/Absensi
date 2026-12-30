@@ -17,9 +17,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user_from_token
 from app.core.captcha import generate_captcha, verify_captcha
-from app.core.csrf import CSRF_COOKIE_NAME, set_flash_toast, verify_csrf_request
+from app.core.csrf import (
+    CSRF_COOKIE_NAME,
+    sanitize_text,
+    set_flash_toast,
+    validate_image_upload,
+    verify_csrf_request,
+)
 from app.core.database import get_db
-from app.core.security import get_password_hash
+from app.core.security import get_password_hash, verify_password
+from app.core.uuid7 import uuid7
 from app.models.models import (
     AcademicYear,
     AttendanceStatus,
@@ -804,6 +811,7 @@ async def schools_list_page(
 async def academic_years_page(
     request: Request,
     page: int = 1,
+    search: Optional[str] = None,
     success_msg: Optional[str] = None,
     error_msg: Optional[str] = None,
     db: AsyncSession = Depends(get_db)
@@ -812,7 +820,9 @@ async def academic_years_page(
     if not user or not user.school_id:
         return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
 
-    years, total_count, total_pages = await AcademicYearService.get_list(db, user.school_id, page=page, limit=10)
+    years, total_count, total_pages = await AcademicYearService.get_list(
+        db, user.school_id, page=max(page, 1), limit=10, search=search
+    )
 
     return templates.TemplateResponse(
         request=request,
@@ -821,9 +831,10 @@ async def academic_years_page(
             "user": user,
             "school": school,
             "academic_years": years,
-            "page": page,
+            "page": max(page, 1),
             "total_count": total_count,
             "total_pages": total_pages,
+            "search": search or "",
             "success_msg": success_msg,
             "error_msg": error_msg,
             "active_menu": "academic_years",
@@ -859,7 +870,9 @@ async def academic_years_create(
         start_date=s_date,
         end_date=e_date
     )
-    return RedirectResponse(url="/academic-years", status_code=status.HTTP_303_SEE_OTHER)
+    response = RedirectResponse(url="/academic-years", status_code=status.HTTP_303_SEE_OTHER)
+    set_flash_toast(response, f"Tahun Pelajaran {name} ({semester}) berhasil disimpan.", "success")
+    return response
 
 
 @router.post("/academic-years/{ay_id}/set-active")
@@ -873,7 +886,25 @@ async def academic_years_set_active(
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
 
     await AcademicYearService.set_active(db, user.school_id, ay_id)
-    return RedirectResponse(url="/academic-years", status_code=status.HTTP_303_SEE_OTHER)
+    response = RedirectResponse(url="/academic-years", status_code=status.HTTP_303_SEE_OTHER)
+    set_flash_toast(response, "Tahun Pelajaran berhasil diaktifkan (tahun pelajaran lain otomatis dinonaktifkan).", "success")
+    return response
+
+
+@router.post("/academic-years/{ay_id}/set-inactive")
+async def academic_years_set_inactive(
+    ay_id: UUID,
+    request: Request,
+    db: AsyncSession = Depends(get_db)
+):
+    user, _ = await _get_auth_context(request, db)
+    if not user or not user.school_id:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+
+    await AcademicYearService.set_inactive(db, user.school_id, ay_id)
+    response = RedirectResponse(url="/academic-years", status_code=status.HTTP_303_SEE_OTHER)
+    set_flash_toast(response, "Tahun Pelajaran berhasil dinonaktifkan.", "info")
+    return response
 
 
 @router.post("/academic-years/{ay_id}/delete")
@@ -887,7 +918,9 @@ async def academic_years_delete(
         return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
 
     await AcademicYearService.soft_delete(db, user.school_id, ay_id)
-    return RedirectResponse(url="/academic-years", status_code=status.HTTP_303_SEE_OTHER)
+    response = RedirectResponse(url="/academic-years", status_code=status.HTTP_303_SEE_OTHER)
+    set_flash_toast(response, "Tahun Pelajaran berhasil diarsipkan (Soft Delete).", "success")
+    return response
 
 
 # ---------------------------------------------------------
@@ -2678,3 +2711,188 @@ async def superadmin_master_schools_export_excel(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
+
+
+# ---------------------------------------------------------
+# PROFIL PENGGUNA (GANTI NAMA, FOTO & KATA SANDI)
+# ---------------------------------------------------------
+
+@router.get("/profile", response_class=HTMLResponse)
+async def profile_page(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Halaman Profil Pengguna untuk mengubah nama lengkap, foto profil, dan kata sandi.
+    Informasi lain (email, peran, NIP, telepon, sekolah) bersifat readonly.
+    """
+    user, school = await _get_auth_context(request, db)
+    if not user:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="profile/index.html",
+        context={
+            "user": user,
+            "school": school,
+            "active_menu": "profile",
+        },
+    )
+
+
+@router.post("/profile/update")
+async def profile_update(
+    request: Request,
+    full_name: str = Form(...),
+    avatar: Optional[UploadFile] = File(None),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Memperbarui nama lengkap dan foto profil pengguna (validasi anti-deface + UUIDv7).
+    """
+    import os as _os
+
+    is_spa = request.headers.get("X-Requested-With") == "fetch"
+    user, _ = await _get_auth_context(request, db)
+    if not user:
+        if is_spa:
+            return JSONResponse({"ok": False, "message": "Sesi login telah berakhir."}, status_code=401)
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+
+    clean_name = sanitize_text(full_name, 255) or ""
+    if len(clean_name) < 2:
+        msg = "Nama lengkap minimal 2 karakter."
+        if is_spa:
+            return JSONResponse({"ok": False, "message": msg}, status_code=400)
+        resp = RedirectResponse(url="/profile", status_code=status.HTTP_303_SEE_OTHER)
+        set_flash_toast(resp, msg, "error")
+        return resp
+
+    new_avatar_url = user.avatar_url
+    if avatar and avatar.filename:
+        raw_bytes = await avatar.read()
+        if raw_bytes:
+            valid, err_msg, ext = validate_image_upload(raw_bytes, avatar.filename, max_bytes=5 * 1024 * 1024)
+            if not valid:
+                if is_spa:
+                    return JSONResponse({"ok": False, "message": err_msg}, status_code=400)
+                resp = RedirectResponse(url="/profile", status_code=status.HTTP_303_SEE_OTHER)
+                set_flash_toast(resp, err_msg, "error")
+                return resp
+
+            upload_dir = _os.path.join("app", "static", "uploads", "avatars")
+            _os.makedirs(upload_dir, exist_ok=True)
+            fname = f"avatar_{uuid7().hex}{ext}"
+            fpath = _os.path.join(upload_dir, fname)
+            with open(fpath, "wb") as f:
+                f.write(raw_bytes)
+            new_avatar_url = f"/static/uploads/avatars/{fname}"
+
+    user.full_name = clean_name
+    user.avatar_url = new_avatar_url
+    user.updated_by = user.id
+    await db.commit()
+    await db.refresh(user)
+
+    await AuditService.log_event(
+        db,
+        action="UPDATE_PROFILE",
+        resource_type="user",
+        resource_id=user.id,
+        user=user,
+        request=request,
+        status_code=200,
+        severity="INFO",
+        details={"full_name": user.full_name, "avatar_updated": bool(avatar and avatar.filename)},
+    )
+
+    msg = "Profil berhasil diperbarui."
+    if is_spa:
+        return JSONResponse(
+            {
+                "ok": True,
+                "message": msg,
+                "full_name": user.full_name,
+                "avatar_url": user.avatar_url or "",
+            }
+        )
+    resp = RedirectResponse(url="/profile", status_code=status.HTTP_303_SEE_OTHER)
+    set_flash_toast(resp, msg, "success")
+    return resp
+
+
+@router.post("/profile/password")
+async def profile_change_password(
+    request: Request,
+    current_password: str = Form(...),
+    new_password: str = Form(...),
+    confirm_password: str = Form(...),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Mengganti kata sandi pengguna aktif dengan validasi kata sandi lama dan kebijakan keamanan.
+    """
+    is_spa = request.headers.get("X-Requested-With") == "fetch"
+    user, _ = await _get_auth_context(request, db)
+    if not user:
+        if is_spa:
+            return JSONResponse({"ok": False, "message": "Sesi login telah berakhir."}, status_code=401)
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+
+    if not verify_password(current_password, user.hashed_password):
+        msg = "Kata sandi saat ini tidak sesuai."
+        await AuditService.log_event(
+            db,
+            action="CHANGE_PASSWORD_FAILED",
+            resource_type="user",
+            resource_id=user.id,
+            user=user,
+            request=request,
+            status_code=400,
+            severity="WARNING",
+            details={"reason": msg},
+        )
+        if is_spa:
+            return JSONResponse({"ok": False, "message": msg}, status_code=400)
+        resp = RedirectResponse(url="/profile", status_code=status.HTTP_303_SEE_OTHER)
+        set_flash_toast(resp, msg, "error")
+        return resp
+
+    if len(new_password) < 8:
+        msg = "Kata sandi baru minimal 8 karakter."
+        if is_spa:
+            return JSONResponse({"ok": False, "message": msg}, status_code=400)
+        resp = RedirectResponse(url="/profile", status_code=status.HTTP_303_SEE_OTHER)
+        set_flash_toast(resp, msg, "error")
+        return resp
+
+    if new_password != confirm_password:
+        msg = "Konfirmasi kata sandi baru tidak cocok."
+        if is_spa:
+            return JSONResponse({"ok": False, "message": msg}, status_code=400)
+        resp = RedirectResponse(url="/profile", status_code=status.HTTP_303_SEE_OTHER)
+        set_flash_toast(resp, msg, "error")
+        return resp
+
+    user.hashed_password = get_password_hash(new_password)
+    user.updated_by = user.id
+    await db.commit()
+
+    await AuditService.log_event(
+        db,
+        action="CHANGE_PASSWORD",
+        resource_type="user",
+        resource_id=user.id,
+        user=user,
+        request=request,
+        status_code=200,
+        severity="INFO",
+    )
+
+    msg = "Kata sandi berhasil diperbarui."
+    if is_spa:
+        return JSONResponse({"ok": True, "message": msg})
+    resp = RedirectResponse(url="/profile", status_code=status.HTTP_303_SEE_OTHER)
+    set_flash_toast(resp, msg, "success")
+    return resp

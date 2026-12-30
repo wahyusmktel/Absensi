@@ -215,3 +215,29 @@ async def test_captcha_verification_and_register_wizard():
         assert "SISFO Hub" in reg_page.text
         assert "Cari Sekolah Berdasarkan NPSN" in reg_page.text
         assert "sisfo-hub-logo.png" in reg_page.text
+
+
+@pytest.mark.asyncio
+async def test_profile_page_and_desktop_sidebar_toggle():
+    """
+    Memastikan halaman profil (/profile) dan tombol toggle sidebar desktop aktif setelah login.
+    """
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        login_res = await ac.post(
+            "/login",
+            data={
+                "email": settings.SUPERADMIN_EMAIL,
+                "password": settings.SUPERADMIN_PASSWORD,
+            },
+            follow_redirects=False,
+        )
+        token = login_res.cookies.get("access_token")
+        assert token is not None
+
+        prof_res = await ac.get("/profile", cookies={"access_token": token})
+        assert prof_res.status_code == 200
+        assert "Profil Pengguna" in prof_res.text
+        assert "Ubah Nama" in prof_res.text
+        assert "Ganti Kata Sandi" in prof_res.text
+        assert "sidebarDesktopToggleBtn" in prof_res.text

@@ -51,7 +51,7 @@
     <link rel="stylesheet" href="/static/css/app-tailwind.css">
     {% block extra_css %}{% endblock %}
   </head>
-  <body class="bg-brand-50 text-slate-800 antialiased">
+  <body class="bg-white text-slate-800 antialiased">
     <!-- Bar Progress Navigasi SPA -->
     <div id="spaTopProgressBar"></div>
     {# Flash Toast tersembunyi untuk dibaca oleh app-ui.js #}
@@ -175,12 +175,18 @@
       </aside>
 
       <!-- KONTEN UTAMA -->
-      <div class="flex-1 flex flex-col min-w-0 lg:pl-64">
+      <div id="appContentWrap" class="flex-1 flex flex-col min-w-0 lg:pl-64 transition-[padding] duration-200 ease-out bg-white">
         <!-- TOPBAR PUTIH BERSIH -->
         <header id="appTopbar" class="sticky top-0 z-20 h-16 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div class="flex items-center gap-3 min-w-0">
-            <button id="sidebarOpenBtn" type="button" class="lg:hidden w-9 h-9 rounded-xl border border-slate-200 text-slate-600 hover:bg-brand-50 hover:text-brand-600 flex items-center justify-center">
+            <!-- Toggle Sidebar Mobile -->
+            <button id="sidebarOpenBtn" type="button" title="Buka Menu" class="lg:hidden w-9 h-9 rounded-xl border border-slate-200 text-slate-600 hover:bg-brand-50 hover:text-brand-600 flex items-center justify-center">
               <i class="fa-solid fa-bars"></i>
+            </button>
+
+            <!-- Toggle Show/Hide Sidebar Desktop (Sebelum Breadcrumb) -->
+            <button id="sidebarDesktopToggleBtn" type="button" title="Tampilkan / Sembunyikan Menu Sidebar" class="hidden lg:inline-flex w-9 h-9 rounded-xl border border-slate-200 text-slate-600 hover:bg-brand-100 hover:text-brand-700 hover:border-brand-300 items-center justify-center transition shrink-0">
+              <i id="sidebarDesktopToggleIcon" class="fa-solid fa-bars-staggered text-sm"></i>
             </button>
 
             <!-- Breadcrumb -->
@@ -205,14 +211,20 @@
             {% endif %}
 
             <div class="flex items-center gap-2.5 pl-2 border-l border-slate-200">
-              <div class="w-9 h-9 rounded-full bg-brand-600 text-white font-bold text-sm flex items-center justify-center uppercase shadow-sm">
-                {{ user.full_name[:1] if user and user.full_name else 'U' }}
-              </div>
-              <div class="hidden sm:block leading-tight">
-                <div class="text-sm font-semibold text-slate-900 max-w-[160px] truncate">{{ user.full_name }}</div>
-                <div class="text-[11px] font-medium text-brand-600 uppercase tracking-wide">{{ user.role.value|replace('_', ' ') }}</div>
-              </div>
-              <a href="/logout" data-confirm-logout="true" title="Keluar dari Sistem" class="ml-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-brand-600 hover:bg-brand-50 border border-slate-200 transition-colors">
+              <a href="/profile" title="Buka Profil Pengguna" class="flex items-center gap-2.5 px-2 py-1 rounded-xl hover:bg-brand-100/70 transition group">
+                {% if user and user.avatar_url %}
+                <img id="headerUserAvatarImg" src="{{ user.avatar_url }}" alt="Foto Profil" class="w-9 h-9 rounded-full object-cover border border-brand-300 shadow-sm shrink-0">
+                {% else %}
+                <div id="headerUserAvatarInitial" class="w-9 h-9 rounded-full bg-brand-600 text-white font-bold text-sm flex items-center justify-center uppercase shadow-sm shrink-0">
+                  {{ user.full_name[:1] if user and user.full_name else 'U' }}
+                </div>
+                {% endif %}
+                <div class="hidden sm:block leading-tight">
+                  <div id="headerUserFullName" class="text-sm font-semibold text-slate-900 group-hover:text-brand-700 max-w-[160px] truncate transition">{{ user.full_name }}</div>
+                  <div class="text-[11px] font-medium text-brand-600 uppercase tracking-wide">{{ user.role.value|replace('_', ' ') }}</div>
+                </div>
+              </a>
+              <a href="/logout" data-confirm-logout="true" title="Keluar dari Sistem" class="ml-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 transition-colors">
                 <i class="fa-solid fa-right-from-bracket"></i>
                 <span class="hidden md:inline">Keluar</span>
               </a>

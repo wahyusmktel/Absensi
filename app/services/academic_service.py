@@ -104,17 +104,38 @@ class AcademicYearService:
     @staticmethod
     async def set_active(db: AsyncSession, school_id: UUID, ay_id: UUID) -> bool:
         """
-        Mengaktifkan satu tahun pelajaran dan menonaktifkan yang lain.
+        Mengaktifkan tepat satu tahun pelajaran & semester dan otomatis menonaktifkan yang lain.
         """
         await db.execute(
             update(AcademicYear)
-            .where(AcademicYear.school_id == school_id)
+            .where(AcademicYear.school_id == school_id, AcademicYear.deleted_at.is_(None))
             .values(is_active=False)
         )
         await db.execute(
             update(AcademicYear)
-            .where(AcademicYear.school_id == school_id, AcademicYear.id == ay_id)
+            .where(
+                AcademicYear.school_id == school_id,
+                AcademicYear.id == ay_id,
+                AcademicYear.deleted_at.is_(None),
+            )
             .values(is_active=True)
+        )
+        await db.commit()
+        return True
+
+    @staticmethod
+    async def set_inactive(db: AsyncSession, school_id: UUID, ay_id: UUID) -> bool:
+        """
+        Menonaktifkan tahun pelajaran & semester tertentu.
+        """
+        await db.execute(
+            update(AcademicYear)
+            .where(
+                AcademicYear.school_id == school_id,
+                AcademicYear.id == ay_id,
+                AcademicYear.deleted_at.is_(None),
+            )
+            .values(is_active=False)
         )
         await db.commit()
         return True

@@ -161,6 +161,25 @@
           const label = form.getAttribute("data-confirm-delete") || "data terpilih";
           window.AppSwal.confirmDelete(form, label);
         });
+      } else if (form.hasAttribute("data-confirm-status")) {
+        form.addEventListener("submit", function (e) {
+          if (form.dataset.swalConfirmed === "true") return;
+          e.preventDefault();
+          const msg = form.getAttribute("data-confirm-status") || "Apakah Anda yakin ingin mengubah status data ini?";
+          window.AppSwal.confirmAction({
+            title: "Konfirmasi Perubahan Status",
+            text: msg,
+            icon: "question",
+            confirmText: "Ya, Lanjutkan",
+            cancelText: "Batal",
+            onConfirm: function () {
+              form.dataset.swalConfirmed = "true";
+              const btn = form.querySelector('button[type="submit"]');
+              if (btn) window.AppLoading.start(btn, "Memproses...");
+              form.submit();
+            },
+          });
+        });
       }
     });
 
@@ -361,13 +380,14 @@
   }
 
   // =========================================================
-  // 6. SIDEBAR MOBILE TOGGLE
+  // 6. SIDEBAR MOBILE & DESKTOP SHOW/HIDE TOGGLE
   // =========================================================
   function bindSidebarToggle() {
     const sidebar = document.getElementById("appSidebar");
     const backdrop = document.getElementById("sidebarBackdrop");
     const openBtn = document.getElementById("sidebarOpenBtn");
     const closeBtn = document.getElementById("sidebarCloseBtn");
+    const desktopToggleBtn = document.getElementById("sidebarDesktopToggleBtn");
 
     function openSidebar() {
       if (!sidebar) return;
@@ -384,6 +404,22 @@
     if (openBtn) openBtn.addEventListener("click", openSidebar);
     if (closeBtn) closeBtn.addEventListener("click", closeSidebar);
     if (backdrop) backdrop.addEventListener("click", closeSidebar);
+
+    // Pulihkan state show/hide sidebar desktop dari localStorage
+    try {
+      if (localStorage.getItem("sisfo_sidebar_collapsed") === "1") {
+        document.body.classList.add("sidebar-collapsed");
+      }
+    } catch (e) {}
+
+    if (desktopToggleBtn) {
+      desktopToggleBtn.addEventListener("click", function () {
+        const collapsed = document.body.classList.toggle("sidebar-collapsed");
+        try {
+          localStorage.setItem("sisfo_sidebar_collapsed", collapsed ? "1" : "0");
+        } catch (e) {}
+      });
+    }
   }
 
   // =========================================================

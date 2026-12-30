@@ -3,152 +3,173 @@
 {% block title %}Tahun Pelajaran - SISFO Hub{% endblock %}
 
 {% block breadcrumb %}
-<li class="breadcrumb-item"><a href="/dashboard">Dashboard</a></li>
-<li class="breadcrumb-item active"><span>Tahun Pelajaran</span></li>
+<li>Tahun Pelajaran</li>
 {% endblock %}
 
 {% block content %}
-<div class="row mb-4">
-  <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
-    <div>
-      <h3 class="fw-bold mb-1"><i class="fa-solid fa-calendar-days text-primary me-2"></i> Data Tahun Pelajaran</h3>
-      <p class="text-body-secondary small mb-0">Kelola tahun ajaran aktif sebagai acuan jadwal dan presensi sekolah</p>
-    </div>
-    <div>
-      <button class="btn btn-primary" data-modal-target="#modalTambahTahun">
-        <i class="fa-solid fa-plus me-1"></i> Tambah Tahun Pelajaran
-      </button>
-    </div>
-  </div>
+<div class="mb-6">
+  <h1 class="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+    <i class="fa-solid fa-calendar-days text-brand-600"></i> Data Tahun Pelajaran
+  </h1>
+  <p class="text-sm text-slate-500 mt-0.5">Kelola tahun ajaran &amp; semester aktif sebagai acuan jadwal dan presensi sekolah. Hanya satu tahun pelajaran dan semester yang dapat aktif pada satu waktu.</p>
 </div>
 
-<div class="card shadow-sm border-0 mb-4">
-  <div class="card-header bg-transparent border-bottom py-3 d-flex justify-content-between align-items-center">
-    <span class="fw-bold"><i class="fa-solid fa-list me-1"></i> Total: {{ total_count }} Data</span>
-    <span class="badge bg-primary">Paginasi 10 Data / Halaman</span>
-  </div>
-  <div class="card-body p-0">
-    <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
-        <thead class="table-light">
-          <tr>
-            <th scope="col" style="width: 50px;" class="text-center">No</th>
-            <th scope="col">Tahun Pelajaran</th>
-            <th scope="col">Semester</th>
-            <th scope="col">Periode Tanggal</th>
-            <th scope="col" class="text-center">Status Keaktifan</th>
-            <th scope="col" class="text-center" style="width: 180px;">Aksi</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for ay in academic_years %}
-          <tr>
-            <td class="text-center text-secondary fw-semibold">{{ (page - 1) * 10 + loop.index }}</td>
-            <td class="fw-bold text-primary">{{ ay.name }}</td>
-            <td><span class="badge bg-secondary">{{ ay.semester }}</span></td>
-            <td>
-              {% if ay.start_date and ay.end_date %}
-                {{ ay.start_date.strftime('%d/%m/%Y') }} s/d {{ ay.end_date.strftime('%d/%m/%Y') }}
-              {% else %}
-                <span class="text-secondary">-</span>
-              {% endif %}
-            </td>
-            <td class="text-center">
-              {% if ay.is_active %}
-                <span class="badge bg-success"><i class="fa-solid fa-check-circle me-1"></i> Aktif Berjalan</span>
-              {% else %}
-                <span class="badge bg-light text-secondary border">Tidak Aktif</span>
-              {% endif %}
-            </td>
-            <td class="text-center">
-              <div class="btn-group btn-group-sm">
-                {% if not ay.is_active %}
-                <form action="/academic-years/{{ ay.id }}/set-active" method="post" class="d-inline">
-                  <button type="submit" class="btn btn-outline-success btn-sm" title="Jadikan Tahun Pelajaran Aktif">
-                    <i class="fa-solid fa-toggle-on"></i> Aktifkan
-                  </button>
-                </form>
-                {% endif %}
-                <form action="/academic-years/{{ ay.id }}/delete" method="post" class="d-inline ms-1" data-confirm-delete="Apakah Anda yakin ingin menghapus data ini? (Soft Delete)">
-                  <button type="submit" class="btn btn-outline-danger btn-sm" title="Hapus Data">
-                    <i class="fa-solid fa-trash-can"></i>
-                  </button>
-                </form>
-              </div>
-            </td>
-          </tr>
-          {% else %}
-          <tr>
-            <td colspan="6" class="text-center py-4 text-secondary">
-              Belum ada data Tahun Pelajaran. Klik tombol 'Tambah Tahun Pelajaran' untuk mendaftar baru.
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+<!-- Form Pencarian -->
+<div class="bg-white rounded-2xl border border-slate-200 p-4 mb-5 shadow-sm">
+  <form method="get" action="/academic-years" class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
+    <div class="flex-1">
+      <label class="form-label">Pencarian Tahun Pelajaran</label>
+      <input type="text" name="search" value="{{ search|default('') }}" placeholder="Cari tahun ajaran (contoh: 2025/2026)..." class="pp-input">
     </div>
+    <div class="flex gap-2">
+      <button type="submit" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition">
+        <i class="fa-solid fa-magnifying-glass mr-1"></i> Cari
+      </button>
+      <a href="/academic-years" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-semibold">Reset</a>
+    </div>
+  </form>
+</div>
+
+<!-- Tabel Tahun Pelajaran -->
+<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+  <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+    <span class="text-sm font-bold text-slate-700 flex items-center gap-2">
+      <i class="fa-solid fa-list text-brand-600"></i> Total: {{ total_count }} Data
+    </span>
+    <button type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition" data-modal-target="#modalTambahTahun">
+      <i class="fa-solid fa-plus"></i> Tambah Tahun Pelajaran
+    </button>
   </div>
 
-  <!-- Paginasi 10 data -->
+  <div class="overflow-x-auto">
+    <table class="table">
+      <thead>
+        <tr>
+          <th class="w-12 text-center">No</th>
+          <th>Tahun Pelajaran</th>
+          <th>Semester</th>
+          <th>Periode Tanggal</th>
+          <th class="text-center">Status Keaktifan</th>
+          <th class="text-center w-56">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ay in academic_years %}
+        <tr>
+          <td class="text-center text-slate-400 font-semibold">{{ (page - 1) * 10 + loop.index }}</td>
+          <td class="font-bold text-brand-700">{{ ay.name }}</td>
+          <td><span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">{{ ay.semester }}</span></td>
+          <td class="text-xs text-slate-600">
+            {% if ay.start_date and ay.end_date %}
+              {{ ay.start_date.strftime('%d/%m/%Y') }} s/d {{ ay.end_date.strftime('%d/%m/%Y') }}
+            {% else %}
+              <span class="text-slate-400">-</span>
+            {% endif %}
+          </td>
+          <td class="text-center">
+            {% if ay.is_active %}
+              <span class="px-2.5 py-1 rounded-full bg-brand-100 text-brand-800 text-xs font-bold border border-brand-300">
+                <i class="fa-solid fa-circle-check mr-1 text-brand-600"></i> Aktif Berjalan
+              </span>
+            {% else %}
+              <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 text-xs font-semibold">Tidak Aktif</span>
+            {% endif %}
+          </td>
+          <td class="text-center whitespace-nowrap">
+            <div class="inline-flex items-center gap-1.5">
+              {% if ay.is_active %}
+              <form action="/academic-years/{{ ay.id }}/set-inactive" method="post" class="inline" data-confirm-status="Nonaktifkan Tahun Pelajaran {{ ay.name }} ({{ ay.semester }})?">
+                <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition" title="Nonaktifkan Tahun Pelajaran ini">
+                  <i class="fa-solid fa-toggle-off"></i> Nonaktifkan
+                </button>
+              </form>
+              {% else %}
+              <form action="/academic-years/{{ ay.id }}/set-active" method="post" class="inline" data-confirm-status="Aktifkan Tahun Pelajaran {{ ay.name }} ({{ ay.semester }})? Tahun pelajaran lain yang sedang aktif akan otomatis dinonaktifkan.">
+                <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-brand-300 bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs font-semibold transition" title="Aktifkan Tahun Pelajaran ini">
+                  <i class="fa-solid fa-toggle-on"></i> Aktifkan
+                </button>
+              </form>
+              {% endif %}
+
+              <form action="/academic-years/{{ ay.id }}/delete" method="post" class="inline" data-confirm-delete="Tahun Pelajaran {{ ay.name }} ({{ ay.semester }})">
+                <button type="submit" class="w-8 h-8 rounded-lg border border-slate-200 hover:border-rose-300 hover:bg-rose-50 text-rose-600 inline-flex items-center justify-center transition" title="Hapus Data (Soft Delete)">
+                  <i class="fa-solid fa-trash-can text-xs"></i>
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="text-center py-8 text-slate-400">
+            Belum ada data Tahun Pelajaran. Klik tombol <strong>Tambah Tahun Pelajaran</strong> untuk mendaftar baru.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
   {% if total_pages > 1 %}
-  <div class="card-footer bg-transparent border-top d-flex justify-content-between align-items-center py-3">
-    <div class="small text-secondary">Halaman {{ page }} dari {{ total_pages }}</div>
-    <ul class="pagination pagination-sm mb-0">
+  <div class="px-5 py-3.5 border-t border-slate-100 flex items-center justify-between">
+    <div class="text-xs text-slate-500">Halaman {{ page }} dari {{ total_pages }}</div>
+    <ul class="pagination">
       <li class="page-item {% if page <= 1 %}disabled{% endif %}">
-        <a class="page-link" href="/academic-years?page={{ page - 1 }}">Sebelumnya</a>
+        <a class="page-link" href="/academic-years?page={{ page - 1 }}&search={{ search|default('') }}">&laquo;</a>
       </li>
       {% for p in range(1, total_pages + 1) %}
       <li class="page-item {% if p == page %}active{% endif %}">
-        <a class="page-link" href="/academic-years?page={{ p }}">{{ p }}</a>
+        <a class="page-link" href="/academic-years?page={{ p }}&search={{ search|default('') }}">{{ p }}</a>
       </li>
       {% endfor %}
       <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
-        <a class="page-link" href="/academic-years?page={{ page + 1 }}">Selanjutnya</a>
+        <a class="page-link" href="/academic-years?page={{ page + 1 }}&search={{ search|default('') }}">&raquo;</a>
       </li>
     </ul>
   </div>
   {% endif %}
 </div>
 
-<!-- Modal Tambah Tahun Pelajaran -->
-<div class="modal fade" id="modalTambahTahun" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title fw-bold"><i class="fa-solid fa-calendar-plus text-primary me-2"></i> Tambah Tahun Pelajaran</h5>
-        <button type="button" class="btn-close" data-modal-close="true" aria-label="Close"></button>
+<!-- Modal Tambah Tahun Pelajaran (Interaktif Draggable & Maximizable) -->
+<div class="app-modal" id="modalTambahTahun" tabindex="-1" aria-hidden="true">
+  <div class="app-modal-dialog">
+    <div class="app-modal-content">
+      <div class="app-modal-header">
+        <h3 class="app-modal-title"><i class="fa-solid fa-calendar-plus text-brand-600"></i> Tambah Tahun Pelajaran</h3>
       </div>
       <form action="/academic-years" method="post">
-        <div class="modal-body row g-3">
-          <div class="col-12">
-            <label class="form-label fw-semibold">Nama Tahun Ajaran <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" name="name" placeholder="Contoh: 2024/2025" required>
-          </div>
-          <div class="col-md-6">
-            <label class="form-label fw-semibold">Semester <span class="text-danger">*</span></label>
-            <select class="form-select" name="semester" required>
-              <option value="Ganjil">Ganjil</option>
-              <option value="Genap">Genap</option>
-            </select>
-          </div>
-          <div class="col-md-6 d-flex align-items-center mt-4">
-            <div class="form-check form-switch mt-2">
-              <input class="form-check-input" type="checkbox" name="is_active" id="flexSwitchCheckDefault" value="true" checked>
-              <label class="form-check-label fw-semibold" for="flexSwitchCheckDefault">Jadikan Aktif</label>
+        <div class="app-modal-body">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2">
+              <label class="form-label">Nama Tahun Ajaran <span class="text-rose-600">*</span></label>
+              <input type="text" class="pp-input" name="name" placeholder="Contoh: 2025/2026" required>
+            </div>
+            <div>
+              <label class="form-label">Semester <span class="text-rose-600">*</span></label>
+              <select class="pp-input" name="semester" required>
+                <option value="Ganjil">Ganjil</option>
+                <option value="Genap">Genap</option>
+              </select>
+            </div>
+            <div class="flex items-end pb-2">
+              <label class="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
+                <input type="checkbox" name="is_active" value="true" checked class="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                <span>Jadikan Aktif</span>
+              </label>
+            </div>
+            <div>
+              <label class="form-label">Tanggal Mulai</label>
+              <input type="date" class="pp-input" name="start_date">
+            </div>
+            <div>
+              <label class="form-label">Tanggal Selesai</label>
+              <input type="date" class="pp-input" name="end_date">
             </div>
           </div>
-          <div class="col-md-6">
-            <label class="form-label fw-semibold">Tanggal Mulai</label>
-            <input type="date" class="form-control" name="start_date">
-          </div>
-          <div class="col-md-6">
-            <label class="form-label fw-semibold">Tanggal Selesai</label>
-            <input type="date" class="form-control" name="end_date">
-          </div>
         </div>
-        <div class="modal-footer">
+        <div class="app-modal-footer">
           <button type="button" class="btn btn-secondary" data-modal-close="true">Batal</button>
-          <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i> Simpan Data</button>
+          <button type="submit" data-loading-text="Menyimpan..." class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Simpan Data</button>
         </div>
       </form>
     </div>

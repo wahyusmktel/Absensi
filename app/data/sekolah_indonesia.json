@@ -2,7 +2,7 @@
   "meta": {
     "source": "https://referensi.data.kemendikdasmen.go.id/satpen/dikdas/000000/0",
     "source_name": "Kemendikdasmen RI (Data Referensi Pendidikan)",
-    "last_synced_at": "2026-12-30T16:08:47.141411+00:00",
+    "last_synced_at": "2026-12-30T18:16:43.080868+00:00",
     "total_local": 232
   },
   "schools": [
@@ -6238,10 +6238,10 @@
       "bujur": 105.0237,
       "source_url": "https://referensi.data.kemendikdasmen.go.id/satpen/detail/10804909",
       "created_at": "2026-12-30T15:33:26.790739+00:00",
-      "updated_at": "2026-12-30T16:07:33.992621+00:00",
+      "updated_at": "2026-12-30T18:16:43.080868+00:00",
       "deleted_at": null,
       "created_by": "defa47d7-b229-406d-8c5f-b99a28674b6c",
-      "updated_by": "defa47d7-b229-406d-8c5f-b99a28674b6c"
+      "updated_by": null
     },
     {
       "id": "01a2c795-b486-72c9-a2eb-7704d7b4acda",

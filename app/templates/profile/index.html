@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+
+{% block title %}Profil Pengguna - SISFO Hub{% endblock %}
+
+{% block breadcrumb %}
+<li>Profil Pengguna</li>
+{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+    <i class="fa-solid fa-user-circle text-brand-600"></i> Profil Pengguna
+  </h1>
+  <p class="text-sm text-slate-500 mt-0.5">Kelola nama tampilan, foto profil, dan kata sandi akun Anda. Informasi akun lainnya bersifat hanya baca (readonly).</p>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+  <!-- KOLOM KIRI: KARTU PROFIL & INFORMASI READONLY -->
+  <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="p-6 text-center border-b border-slate-100 bg-brand-50/60">
+      <div class="relative w-24 h-24 mx-auto">
+        {% if user.avatar_url %}
+        <img id="profilePreviewImg" src="{{ user.avatar_url }}" alt="Foto Profil" class="w-24 h-24 rounded-full object-cover border-4 border-white shadow-md">
+        <div id="profilePreviewInitial" class="hidden w-24 h-24 rounded-full bg-brand-600 text-white text-3xl font-extrabold flex items-center justify-center uppercase border-4 border-white shadow-md">
+          {{ user.full_name[:1] if user.full_name else 'U' }}
+        </div>
+        {% else %}
+        <img id="profilePreviewImg" src="" alt="Foto Profil" class="hidden w-24 h-24 rounded-full object-cover border-4 border-white shadow-md">
+        <div id="profilePreviewInitial" class="w-24 h-24 rounded-full bg-brand-600 text-white text-3xl font-extrabold flex items-center justify-center uppercase border-4 border-white shadow-md">
+          {{ user.full_name[:1] if user.full_name else 'U' }}
+        </div>
+        {% endif %}
+      </div>
+      <h2 id="profileCardName" class="text-lg font-extrabold text-slate-900 mt-3">{{ user.full_name }}</h2>
+      <span class="inline-block mt-1 px-3 py-0.5 rounded-full bg-brand-100 text-brand-800 text-xs font-bold uppercase tracking-wide border border-brand-200">
+        {{ user.role.value|replace('_', ' ') }}
+      </span>
+    </div>
+
+    <!-- Informasi Akun Readonly -->
+    <div class="p-5 space-y-3 text-sm">
+      <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Informasi Akun (Readonly)</div>
+      <div>
+        <label class="text-xs font-semibold text-slate-500">Email Terdaftar</label>
+        <input type="text" value="{{ user.email }}" readonly class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 cursor-not-allowed">
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-semibold text-slate-500">Peran Akses</label>
+          <input type="text" value="{{ user.role.value|replace('_', ' ')|upper }}" readonly class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-semibold cursor-not-allowed">
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-500">Status Akun</label>
+          <input type="text" value="{{ 'Aktif' if user.is_active else 'Nonaktif' }}" readonly class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-brand-700 font-semibold cursor-not-allowed">
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-semibold text-slate-500">NIP / Identitas</label>
+          <input type="text" value="{{ user.nip or '-' }}" readonly class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 cursor-not-allowed">
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-slate-500">No. Telepon</label>
+          <input type="text" value="{{ user.phone or '-' }}" readonly class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 cursor-not-allowed">
+        </div>
+      </div>
+      {% if school %}
+      <div>
+        <label class="text-xs font-semibold text-slate-500">Sekolah Terdaftar</label>
+        <input type="text" value="{{ school.name }} (NPSN: {{ school.npsn }})" readonly class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 cursor-not-allowed">
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- KOLOM KANAN: FORM UBAH NAMA/FOTO & GANTI PASSWORD -->
+  <div class="lg:col-span-7 space-y-6">
+    <!-- 1. Ubah Nama & Foto Profil -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100">
+        <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-brand-600"></i> Ubah Nama &amp; Foto Profil
+        </h3>
+      </div>
+      <form id="profileUpdateForm" method="post" action="/profile/update" enctype="multipart/form-data" onsubmit="submitProfileUpdateSPA(event)" class="p-6 space-y-4">
+        <div>
+          <label for="profileFullName" class="form-label">Nama Lengkap <span class="text-rose-600">*</span></label>
+          <input type="text" id="profileFullName" name="full_name" value="{{ user.full_name }}" required minlength="2" class="pp-input">
+        </div>
+
+        <div>
+          <label for="profileAvatarInput" class="form-label">Foto Profil Baru <span class="text-slate-400 font-normal">(JPG, PNG, atau WEBP — maks. 5 MB)</span></label>
+          <input type="file" id="profileAvatarInput" name="avatar" accept="image/jpeg,image/png,image/webp" onchange="previewSelectedAvatar(this)" class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-brand-100 file:text-brand-800 hover:file:bg-brand-200 cursor-pointer border border-slate-200 rounded-xl p-1.5">
+        </div>
+
+        <div class="flex justify-end pt-2">
+          <button type="submit" id="btnSaveProfile" data-no-loading="true" class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm inline-flex items-center gap-2 transition">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan Profil
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- 2. Ganti Kata Sandi -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100">
+        <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+          <i class="fa-solid fa-key text-brand-600"></i> Ganti Kata Sandi
+        </h3>
+      </div>
+      <form id="profilePasswordForm" method="post" action="/profile/password" onsubmit="submitPasswordChangeSPA(event)" class="p-6 space-y-4">
+        <div>
+          <label for="curPwd" class="form-label">Kata Sandi Saat Ini <span class="text-rose-600">*</span></label>
+          <input type="password" id="curPwd" name="current_password" required class="pp-input" placeholder="Masukkan kata sandi saat ini">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="newPwd" class="form-label">Kata Sandi Baru <span class="text-rose-600">*</span></label>
+            <input type="password" id="newPwd" name="new_password" required minlength="8" oninput="checkProfilePwdStrength()" class="pp-input" placeholder="Minimal 8 karakter">
+          </div>
+          <div>
+            <label for="confirmPwd" class="form-label">Konfirmasi Kata Sandi Baru <span class="text-rose-600">*</span></label>
+            <input type="password" id="confirmPwd" name="confirm_password" required minlength="8" oninput="checkProfilePwdStrength()" class="pp-input" placeholder="Ulangi kata sandi baru">
+          </div>
+        </div>
+
+        <!-- Indikator Kekuatan Sandi -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-500">Kekuatan Kata Sandi Baru:</span>
+            <span id="profPwdLabel" class="font-bold text-slate-400">Belum diisi</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5">
+            <div id="profBar1" class="h-1.5 rounded-full bg-slate-200 transition-colors"></div>
+            <div id="profBar2" class="h-1.5 rounded-full bg-slate-200 transition-colors"></div>
+            <div id="profBar3" class="h-1.5 rounded-full bg-slate-200 transition-colors"></div>
+            <div id="profBar4" class="h-1.5 rounded-full bg-slate-200 transition-colors"></div>
+          </div>
+        </div>
+
+        <div class="flex justify-end pt-2">
+          <button type="submit" id="btnSavePassword" data-no-loading="true" class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm inline-flex items-center gap-2 transition">
+            <i class="fa-solid fa-shield-halved"></i> Perbarui Kata Sandi
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function previewSelectedAvatar(input) {
+    if (!input.files || !input.files[0]) return;
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      const img = document.getElementById("profilePreviewImg");
+      const init = document.getElementById("profilePreviewInitial");
+      if (img) {
+        img.src = e.target.result;
+        img.classList.remove("hidden");
+      }
+      if (init) init.classList.add("hidden");
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+
+  function checkProfilePwdStrength() {
+    const pwd = document.getElementById("newPwd").value || "";
+    const bars = [1, 2, 3, 4].map((i) => document.getElementById("profBar" + i));
+    const lbl = document.getElementById("profPwdLabel");
+    bars.forEach((b) => (b.className = "h-1.5 rounded-full bg-slate-200 transition-colors"));
+    if (!pwd) {
+      lbl.textContent = "Belum diisi";
+      lbl.className = "font-bold text-slate-400";
+      return;
+    }
+    let score = 0;
+    if (pwd.length >= 8) score++;
+    if (/[A-Z]/.test(pwd) && /[a-z]/.test(pwd)) score++;
+    if (/[0-9]/.test(pwd)) score++;
+    if (/[^A-Za-z0-9]/.test(pwd)) score++;
+    score = Math.max(1, Math.min(score, 4));
+    if (score === 1) {
+      lbl.textContent = "Lemah";
+      lbl.className = "font-bold text-rose-600";
+      bars[0].className = "h-1.5 rounded-full bg-rose-500 transition-colors";
+    } else if (score === 2) {
+      lbl.textContent = "Cukup";
+      lbl.className = "font-bold text-amber-600";
+      bars[0].className = bars[1].className = "h-1.5 rounded-full bg-amber-500 transition-colors";
+    } else if (score === 3) {
+      lbl.textContent = "Kuat";
+      lbl.className = "font-bold text-brand-500";
+      bars[0].className = bars[1].className = bars[2].className = "h-1.5 rounded-full bg-brand-400 transition-colors";
+    } else {
+      lbl.textContent = "Sangat Kuat";
+      lbl.className = "font-bold text-brand-700";
+      bars.forEach((b) => (b.className = "h-1.5 rounded-full bg-brand-600 transition-colors"));
+    }
+  }
+
+  async function submitProfileUpdateSPA(e) {
+    e.preventDefault();
+    const btn = document.getElementById("btnSaveProfile");
+    window.AppLoading.start(btn, "Menyimpan...");
+    try {
+      const resp = await fetch("/profile/update", {
+        method: "POST",
+        headers: { "X-Requested-With": "fetch" },
+        body: new FormData(e.target),
+      });
+      const data = await resp.json();
+      window.AppToast.show(data.message, data.ok ? "success" : "error");
+      if (data.ok) {
+        document.getElementById("profileCardName").textContent = data.full_name;
+        const headerName = document.getElementById("headerUserFullName");
+        if (headerName) headerName.textContent = data.full_name;
+        if (data.avatar_url) {
+          const img = document.getElementById("profilePreviewImg");
+          const init = document.getElementById("profilePreviewInitial");
+          if (img) { img.src = data.avatar_url; img.classList.remove("hidden"); }
+          if (init) init.classList.add("hidden");
+
+          // Update avatar di header topbar secara real-time
+          const hImg = document.getElementById("headerUserAvatarImg");
+          const hInit = document.getElementById("headerUserAvatarInitial");
+          if (hImg) {
+            hImg.src = data.avatar_url;
+          } else if (hInit) {
+            const newImg = document.createElement("img");
+            newImg.id = "headerUserAvatarImg";
+            newImg.src = data.avatar_url;
+            newImg.alt = "Foto Profil";
+            newImg.className = "w-9 h-9 rounded-full object-cover border border-brand-300 shadow-sm shrink-0";
+            hInit.replaceWith(newImg);
+          }
+        }
+      }
+    } catch (err) {
+      window.AppToast.show("Gagal menyimpan perubahan profil.", "error");
+    } finally {
+      window.AppLoading.stop(btn);
+    }
+  }
+
+  async function submitPasswordChangeSPA(e) {
+    e.preventDefault();
+    const newPwd = document.getElementById("newPwd").value;
+    const confirmPwd = document.getElementById("confirmPwd").value;
+    if (newPwd !== confirmPwd) {
+      window.AppToast.show("Konfirmasi kata sandi baru tidak cocok.", "warning");
+      return;
+    }
+    const btn = document.getElementById("btnSavePassword");
+    window.AppLoading.start(btn, "Memperbarui...");
+    try {
+      const resp = await fetch("/profile/password", {
+        method: "POST",
+        headers: { "X-Requested-With": "fetch" },
+        body: new FormData(e.target),
+      });
+      const data = await resp.json();
+      window.AppToast.show(data.message, data.ok ? "success" : "error");
+      if (data.ok) {
+        e.target.reset();
+        checkProfilePwdStrength();
+      }
+    } catch (err) {
+      window.AppToast.show("Gagal memperbarui kata sandi.", "error");
+    } finally {
+      window.AppLoading.stop(btn);
+    }
+  }
+</script>
+{% endblock %}

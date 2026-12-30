@@ -9,11 +9,21 @@
   --brand-secondary: #88bda4;
   --brand-soft: #e6f2dd;
   --brand-border: #b1d3b9;
-  --surface-bg: #f7faf5;
+  --surface-bg: #ffffff;
   --surface-card: #ffffff;
   --text-main: #0f172a;
   --text-muted: #64748b;
   --border-subtle: #dbe7df;
+}
+
+/* Desktop Sidebar Show/Hide Smooth Transition */
+@media (min-width: 1024px) {
+  body.sidebar-collapsed #appSidebar {
+    transform: translateX(-100%) !important;
+  }
+  body.sidebar-collapsed #appContentWrap {
+    padding-left: 0 !important;
+  }
 }
 
 /* SPA Top Navigation Progress Bar */
@@ -393,7 +403,7 @@ html, body {
   vertical-align: middle;
 }
 .table tbody tr:hover {
-  background-color: #f4f9f0;
+  background-color: #e6f2dd;
 }
 .table-responsive {
   width: 100%;
