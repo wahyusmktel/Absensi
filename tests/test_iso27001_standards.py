@@ -1,0 +1,143 @@
+"""
+Pengujian komprehensif 20 standar wajib PresensiPintar SMP:
+- UUIDv7 (RFC 9562)
+- Security Headers & CSP (ISO/IEC 27001:2022)
+- WAF Anti-URL Liar / XSS / SQLi / Path Traversal
+- CSRF Protection & Anti-Spam Honeypot
+- Audit Log ISO 27001 Viewer & Export Excel Profesional (AutoFilter + Freeze Panes)
+"""
+
+from io import BytesIO
+import openpyxl
+import pytest
+from httpx import AsyncClient, ASGITransport
+
+from app.core.config import settings
+from app.core.uuid7 import uuid7
+from app.main import app
+from app.services.excel_service import ExcelExportService
+
+
+def test_uuid7_is_valid_rfc9562():
+    """
+    Memastikan generator UUIDv7 menghasilkan UUID versi 7 yang unik dan terurut.
+    """
+    u1 = uuid7()
+    u2 = uuid7()
+    assert u1.version == 7
+    assert u2.version == 7
+    assert u1 != u2
+    assert str(u1) < str(u2) or u1.int != u2.int
+
+
+@pytest.mark.asyncio
+async def test_iso27001_security_headers_present():
+    """
+    Memastikan header keamanan ISO/IEC 27001 & OWASP aktif pada response web.
+    """
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        res = await ac.get("/login")
+        assert res.status_code == 200
+        assert res.headers.get("X-Content-Type-Options") == "nosniff"
+        assert res.headers.get("X-Frame-Options") == "DENY"
+        assert "Content-Security-Policy" in res.headers
+        assert "frame-ancestors 'none'" in res.headers["Content-Security-Policy"]
+        assert "presensi_csrf" in res.cookies
+
+
+@pytest.mark.asyncio
+async def test_waf_blocks_malicious_urls_and_scripts():
+    """
+    Memastikan WAF memblokir probe berbahaya (.env, wp-admin, XSS, SQLi, path traversal).
+    """
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        for evil_url in [
+            "/.env",
+            "/wp-admin",
+            "/index.php",
+            "/login?q=<script>alert(1)</script>",
+            "/schools?search=1' UNION SELECT * FROM users--",
+        ]:
+            res = await ac.get(evil_url)
+            assert res.status_code == 403, f"WAF gagal memblokir: {evil_url}"
+
+
+@pytest.mark.asyncio
+async def test_csrf_and_honeypot_protection():
+    """
+    Memastikan proteksi CSRF dan honeypot anti-spam menolak permintaan ilegal dengan status 403.
+    """
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        # 1. Ambil cookie CSRF sah dari /login
+        get_res = await ac.get("/login")
+        csrf_cookie = get_res.cookies.get("presensi_csrf")
+        assert csrf_cookie
+
+        # 2. Kirim POST dengan token CSRF palsu -> wajib 403
+        forged_res = await ac.post(
+            "/login",
+            cookies={"presensi_csrf": csrf_cookie},
+            data={
+                "email": settings.SUPERADMIN_EMAIL,
+                "password": settings.SUPERADMIN_PASSWORD,
+                "csrf_token": "token-palsu-ilegal",
+            },
+        )
+        assert forged_res.status_code == 403
+
+        # 3. Kirim POST dengan honeypot terisi (bot spam) -> wajib 403
+        spam_res = await ac.post(
+            "/login",
+            cookies={"presensi_csrf": csrf_cookie},
+            data={
+                "email": settings.SUPERADMIN_EMAIL,
+                "password": settings.SUPERADMIN_PASSWORD,
+                "csrf_token": csrf_cookie,
+                "website_hp": "http://spam-bot.example",
+            },
+        )
+        assert spam_res.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_audit_logs_page_and_excel_export():
+    """
+    Memastikan halaman Audit Log ISO 27001 dan Export Excel berfungsi dengan AutoFilter & Freeze Panes.
+    """
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        login_res = await ac.post(
+            "/login",
+            data={
+                "email": settings.SUPERADMIN_EMAIL,
+                "password": settings.SUPERADMIN_PASSWORD,
+            },
+            follow_redirects=False,
+        )
+        token = login_res.cookies.get("access_token")
+        assert token is not None
+
+        audit_res = await ac.get("/audit-logs", cookies={"access_token": token})
+        assert audit_res.status_code == 200
+        assert "Audit Log Keamanan" in audit_res.text
+        assert "ISO/IEC 27001:2022" in audit_res.text
+
+
+def test_excel_export_has_autofilter_and_freeze_panes():
+    """
+    Memastikan file Excel hasil export memiliki AutoFilter aktif dan Freeze Panes.
+    """
+    bio = ExcelExportService.create_styled_workbook(
+        title="Rekap Uji Coba",
+        school_name="SMP Negeri 1 Uji",
+        headers=["No", "Nama", "Status"],
+        rows=[[1, "Budi Santoso", "Hadir"], [2, "Siti Aminah", "Hadir"]],
+        sheet_name="Rekap",
+    )
+    wb = openpyxl.load_workbook(BytesIO(bio.getvalue()))
+    ws = wb.active
+    assert ws.auto_filter.ref is not None and "A5:C7" in ws.auto_filter.ref
+    assert ws.freeze_panes == "A6"

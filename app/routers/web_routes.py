@@ -7,7 +7,7 @@ from datetime import datetime, time
 from math import ceil
 from typing import List, Optional
 from uuid import UUID
-from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import ValidationError
@@ -16,11 +16,13 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user_from_token
+from app.core.csrf import CSRF_COOKIE_NAME, set_flash_toast, verify_csrf_request
 from app.core.database import get_db
 from app.core.security import get_password_hash
 from app.models.models import (
     AcademicYear,
     AttendanceStatus,
+    AuditLog,
     Classroom,
     DayOfWeek,
     DutyTeacher,
@@ -44,9 +46,107 @@ from app.services.academic_service import (
     TeacherService,
 )
 from app.services.attendance_service import AttendanceService
+from app.services.audit_service import AuditService
 from app.services.auth_service import AuthService
+from app.services.excel_service import ExcelExportService
 
-router = APIRouter()
+
+async def _web_security_guard(request: Request, db: AsyncSession = Depends(get_db)):
+    """
+    Penjaga keamanan berlapis pada seluruh router web:
+    1. Validasi CSRF Token (Double-Submit Signed Cookie) pada setiap form POST browser.
+    2. Proteksi Anti-Spam Honeypot (website_hp) pada form publik/mutasi.
+    3. Pencatatan otomatis Audit Log ISO/IEC 27001:2022 untuk aksi mutasi POST & export.
+    """
+    path = request.url.path or "/"
+
+    if request.method in ("POST", "PUT", "DELETE"):
+        form_token = None
+        honeypot_val = None
+        content_type = request.headers.get("content-type", "")
+        if "application/x-www-form-urlencoded" in content_type or "multipart/form-data" in content_type:
+            try:
+                form = await request.form()
+                form_token = form.get("csrf_token")
+                honeypot_val = form.get("website_hp")
+            except Exception:
+                pass
+
+        # 1. Anti-Spam Honeypot Check
+        if honeypot_val and str(honeypot_val).strip():
+            await AuditService.log_event(
+                None,
+                action="SPAM_HONEYPOT_BLOCK",
+                resource_type="security",
+                request=request,
+                status_code=403,
+                severity="WARNING",
+                details={"reason": "Bot terdeteksi mengisi field honeypot", "path": path},
+            )
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permintaan ditolak oleh sistem anti-spam.",
+            )
+
+        # 2. Validasi CSRF Token jika sesi browser memiliki cookie CSRF
+        if request.cookies.get(CSRF_COOKIE_NAME):
+            if not verify_csrf_request(request, form_token=str(form_token) if form_token else None):
+                await AuditService.log_event(
+                    None,
+                    action="CSRF_BLOCK",
+                    resource_type="security",
+                    request=request,
+                    status_code=403,
+                    severity="CRITICAL",
+                    details={"reason": "Token CSRF tidak valid atau kadaluarsa", "path": path},
+                )
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Sesi keamanan formulir (CSRF) tidak valid. Muat ulang halaman lalu coba kembali.",
+                )
+
+        # 3. Auto-Audit Log untuk aksi mutasi selain login/register (yang dicatat eksplisit)
+        if path not in ("/login", "/register"):
+            token = request.cookies.get("access_token")
+            actor = await get_current_user_from_token(token, db) if token else None
+            if "/delete" in path:
+                action_name = "SOFT_DELETE"
+            elif "/import" in path:
+                action_name = "IMPORT_EXCEL"
+            elif "/edit" in path or "/update" in path or "/toggle" in path or "/activate" in path:
+                action_name = "UPDATE"
+            else:
+                action_name = "CREATE"
+            resource_seg = [seg for seg in path.strip("/").split("/") if seg]
+            resource_type = resource_seg[0] if resource_seg else "web"
+            await AuditService.log_event(
+                None,
+                action=action_name,
+                resource_type=resource_type,
+                user=actor,
+                request=request,
+                status_code=200,
+                severity="INFO",
+                details={"path": path, "method": request.method},
+            )
+
+    elif request.method == "GET" and ("export-excel" in path or "export" in path):
+        token = request.cookies.get("access_token")
+        actor = await get_current_user_from_token(token, db) if token else None
+        resource_seg = [seg for seg in path.strip("/").split("/") if seg]
+        await AuditService.log_event(
+            None,
+            action="EXPORT_EXCEL",
+            resource_type=resource_seg[0] if resource_seg else "export",
+            user=actor,
+            request=request,
+            status_code=200,
+            severity="INFO",
+            details={"path": path},
+        )
+
+
+router = APIRouter(dependencies=[Depends(_web_security_guard)])
 templates = Jinja2Templates(directory="app/templates")
 
 
@@ -128,6 +228,16 @@ async def login_submit(
 
     success, msg, user, token = await AuthService.authenticate_user(db, login_data)
     if not success:
+        await AuditService.log_event(
+            db,
+            action="LOGIN_FAILED",
+            resource_type="auth",
+            actor_email=email.strip().lower(),
+            request=request,
+            status_code=400,
+            severity="WARNING",
+            details={"reason": msg},
+        )
         return templates.TemplateResponse(
             request=request,
             name="auth/login.html",
@@ -138,6 +248,18 @@ async def login_submit(
             status_code=status.HTTP_400_BAD_REQUEST
         )
 
+    await AuditService.log_event(
+        db,
+        action="LOGIN_SUCCESS",
+        resource_type="auth",
+        resource_id=user.id,
+        user=user,
+        request=request,
+        status_code=200,
+        severity="INFO",
+        details={"role": user.role.value},
+    )
+
     response = RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
     response.set_cookie(
         key="access_token",
@@ -147,6 +269,7 @@ async def login_submit(
         samesite="lax",
         max_age=86400,
     )
+    set_flash_toast(response, f"Selamat datang kembali, {user.full_name}!", "success")
     return response
 
 
@@ -226,6 +349,16 @@ async def register_submit(
 
     success, msg, school, operator = await AuthService.register_school_with_operator(db, reg_payload)
     if not success:
+        await AuditService.log_event(
+            db,
+            action="REGISTER_FAILED",
+            resource_type="school",
+            actor_email=operator_email.strip().lower(),
+            request=request,
+            status_code=400,
+            severity="WARNING",
+            details={"reason": msg, "npsn": school_npsn},
+        )
         return templates.TemplateResponse(
             request=request,
             name="auth/register.html",
@@ -236,20 +369,48 @@ async def register_submit(
             status_code=status.HTTP_400_BAD_REQUEST
         )
 
-    # Bersih tanpa query parameter di URL
-    return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    await AuditService.log_event(
+        db,
+        action="REGISTER_SCHOOL",
+        resource_type="school",
+        resource_id=school.id if school else None,
+        user=operator,
+        request=request,
+        status_code=201,
+        severity="INFO",
+        details={"school_name": school.name if school else school_name, "npsn": school_npsn},
+    )
+
+    # Bersih tanpa query parameter di URL, notifikasi via Flash Toast Cookie
+    response = RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    set_flash_toast(response, "Registrasi sekolah berhasil! Silakan masuk menggunakan akun operator Anda.", "success")
+    return response
 
 
 @router.get("/logout")
-async def logout():
+async def logout(request: Request, db: AsyncSession = Depends(get_db)):
     """
-    Keluar dari sistem secara bersih tanpa query string di URL.
+    Keluar dari sistem secara bersih tanpa query string di URL dan catat ke Audit Log ISO.
     """
+    user, _ = await _get_auth_context(request, db)
+    if user:
+        await AuditService.log_event(
+            db,
+            action="LOGOUT",
+            resource_type="auth",
+            resource_id=user.id,
+            user=user,
+            request=request,
+            status_code=200,
+            severity="INFO",
+        )
+
     response = RedirectResponse(
         url="/login",
         status_code=status.HTTP_303_SEE_OTHER
     )
     response.delete_cookie(key="access_token")
+    set_flash_toast(response, "Anda telah keluar dari sistem dengan aman.", "info")
     return response
 
 
@@ -1786,4 +1947,117 @@ async def school_users_create(
         nip=nip
     )
 
-    return RedirectResponse(url="/school/users", status_code=status.HTTP_303_SEE_OTHER)
+    response = RedirectResponse(url="/school/users", status_code=status.HTTP_303_SEE_OTHER)
+    set_flash_toast(response, "Akun pengguna baru berhasil ditambahkan.", "success")
+    return response
+
+
+# ---------------------------------------------------------
+# AUDIT LOG ISO/IEC 27001:2022
+# ---------------------------------------------------------
+
+@router.get("/audit-logs", response_class=HTMLResponse)
+async def audit_logs_page(
+    request: Request,
+    page: int = 1,
+    search: Optional[str] = None,
+    severity: Optional[str] = None,
+    action: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Halaman Pemantauan Audit Log Keamanan & Aktivitas Sistem (ISO/IEC 27001:2022).
+    Paginasi 10 data per halaman + pencarian + filter severity.
+    """
+    user, school = await _get_auth_context(request, db)
+    if not user:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+
+    if user.role not in [UserRole.SUPERADMIN, UserRole.OPERATOR_SEKOLAH, UserRole.KEPALA_SEKOLAH]:
+        return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+
+    logs, total_count = await AuditService.get_logs_paginated(
+        db=db,
+        user=user,
+        page=max(page, 1),
+        per_page=10,
+        search=search,
+        severity=severity,
+        action=action,
+    )
+    total_pages = ceil(total_count / 10) if total_count > 0 else 1
+
+    return templates.TemplateResponse(
+        request=request,
+        name="audit_logs/list.html",
+        context={
+            "user": user,
+            "school": school,
+            "logs": logs,
+            "page": max(page, 1),
+            "total_count": total_count,
+            "total_pages": total_pages,
+            "search": search or "",
+            "selected_severity": severity or "",
+            "selected_action": action or "",
+            "active_menu": "audit_logs",
+            "str": str,
+            "range": range,
+        },
+    )
+
+
+@router.get("/audit-logs/export-excel")
+async def audit_logs_export_excel(
+    request: Request,
+    search: Optional[str] = None,
+    severity: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Ekspor Audit Log ISO/IEC 27001:2022 ke file Excel (.xlsx) terformat profesional.
+    """
+    user, school = await _get_auth_context(request, db)
+    if not user or user.role not in [UserRole.SUPERADMIN, UserRole.OPERATOR_SEKOLAH, UserRole.KEPALA_SEKOLAH]:
+        return RedirectResponse(url="/dashboard", status_code=status.HTTP_303_SEE_OTHER)
+
+    logs, _ = await AuditService.get_logs_paginated(
+        db=db,
+        user=user,
+        page=1,
+        per_page=2000,
+        search=search,
+        severity=severity,
+    )
+
+    headers = ["No", "Waktu (UTC)", "Aktor / Email", "Peran", "Aksi", "Sumber Daya", "Severity", "IP Address", "Path", "Status"]
+    rows = [
+        [
+            idx,
+            log.created_at.strftime("%Y-%m-%d %H:%M:%S") if log.created_at else "-",
+            log.actor_email or "Sistem / Anonim",
+            (log.actor_role or "-").upper(),
+            log.action,
+            log.resource_type,
+            log.severity,
+            log.ip_address or "-",
+            log.request_path or "-",
+            log.status_code,
+        ]
+        for idx, log in enumerate(logs, start=1)
+    ]
+
+    school_label = school.name if school else "Nasional (Semua Sekolah)"
+    excel_io = ExcelExportService.create_styled_workbook(
+        title="Laporan Audit Log Keamanan Sistem (ISO/IEC 27001:2022)",
+        school_name=school_label,
+        headers=headers,
+        rows=rows,
+        sheet_name="Audit Log ISO",
+    )
+    filename = f"Audit_Log_ISO27001_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    return StreamingResponse(
+        excel_io,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )

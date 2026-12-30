@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import select, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.csrf import sanitize_text
 from app.core.security import get_password_hash, verify_password, create_access_token
 from app.models.models import School, User, UserRole
 from app.schemas.schemas import SchoolRegistrationRequest, LoginRequest
@@ -42,10 +43,10 @@ class AuthService:
         try:
             # 3. Buat entitas Sekolah baru
             school = School(
-                npsn=data.school_npsn.strip(),
-                name=data.school_name.strip(),
-                address=data.school_address.strip() if data.school_address else None,
-                phone=data.school_phone.strip() if data.school_phone else None,
+                npsn=sanitize_text(data.school_npsn, 20),
+                name=sanitize_text(data.school_name, 255),
+                address=sanitize_text(data.school_address, 500) if data.school_address else None,
+                phone=sanitize_text(data.school_phone, 30) if data.school_phone else None,
                 email=data.school_email.strip().lower() if data.school_email else None,
                 is_active=True
             )
@@ -57,13 +58,19 @@ class AuthService:
                 school_id=school.id,
                 email=email_clean,
                 hashed_password=get_password_hash(data.operator_password),
-                full_name=data.operator_name.strip(),
+                full_name=sanitize_text(data.operator_name, 255),
                 role=UserRole.OPERATOR_SEKOLAH,
-                phone=data.operator_phone.strip() if data.operator_phone else None,
-                nip=data.operator_nip.strip() if data.operator_nip else None,
+                phone=sanitize_text(data.operator_phone, 30) if data.operator_phone else None,
+                nip=sanitize_text(data.operator_nip, 50) if data.operator_nip else None,
                 is_active=True
             )
             db.add(operator)
+            await db.flush()
+            # Catat created_by / updated_by pada sekolah & operator baru
+            school.created_by = operator.id
+            school.updated_by = operator.id
+            operator.created_by = operator.id
+            operator.updated_by = operator.id
             await db.commit()
             await db.refresh(school)
             await db.refresh(operator)
@@ -83,7 +90,7 @@ class AuthService:
         Memverifikasi kredensial pengguna dan menghasilkan JWT token.
         """
         email_clean = data.email.strip().lower()
-        query = select(User).where(User.email == email_clean)
+        query = select(User).where(User.email == email_clean, User.deleted_at.is_(None))
         result = await db.execute(query)
         user = result.scalar_one_or_none()
 
@@ -129,7 +136,7 @@ class AuthService:
         from math import ceil
         from sqlalchemy import func
 
-        query = select(User)
+        query = select(User).where(User.deleted_at.is_(None))
         if school_id:
             query = query.where(User.school_id == school_id)
         if role:

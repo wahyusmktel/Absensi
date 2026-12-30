@@ -52,6 +52,8 @@ async def test_teacher_attendance_with_photo_and_gps():
         }
         res_reg = await ac.post("/register", data=reg_payload, follow_redirects=False)
         assert res_reg.status_code in [302, 303]
+        if res_reg.cookies.get("presensi_csrf"):
+            ac.headers["X-CSRF-Token"] = res_reg.cookies.get("presensi_csrf")
 
         res_login = await ac.post("/login", data={"email": op_email, "password": "PasswordAbsen123!"}, follow_redirects=False)
         token = res_login.cookies.get("access_token")
@@ -125,9 +127,10 @@ async def test_teacher_attendance_with_photo_and_gps():
             sch_res = await session.execute(select(Schedule).where(Schedule.classroom_id == classroom.id))
             schedule = sch_res.scalars().first()
 
-        # Dummy Base64 Image untuk bukti foto di kelas
-        # 1x1 transparent GIF/JPEG base64 encoded
-        dummy_photo_b64 = "data:image/jpeg;base64," + base64.b64encode(b"dummy_jpeg_photo_content_for_classroom_evidence_test_1234567890").decode('utf-8')
+        # Dummy Base64 Image valid dengan magic bytes JPEG sah (FF D8 FF E0)
+        dummy_photo_b64 = "data:image/jpeg;base64," + base64.b64encode(
+            b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00dummy_jpeg_photo_content_1234567890\xff\xd9"
+        ).decode('utf-8')
 
         # 5a. Uji Gagal jika Koordinat GPS kosong / 0.0
         res_fail_gps = await ac.post(

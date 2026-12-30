@@ -15,10 +15,10 @@
       <p class="text-body-secondary small mb-0">Kelola master data pendidik dan staf pengajar sekolah</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
-      <button class="btn btn-primary" data-coreui-toggle="modal" data-coreui-target="#modalTambahGuru">
+      <button class="btn btn-primary" data-modal-target="#modalTambahGuru">
         <i class="fa-solid fa-user-plus me-1"></i> Tambah Guru
       </button>
-      <button class="btn btn-outline-success" data-coreui-toggle="modal" data-coreui-target="#modalImportGuru">
+      <button class="btn btn-outline-success" data-modal-target="#modalImportGuru">
         <i class="fa-solid fa-file-excel me-1"></i> Impor Excel
       </button>
       <a href="/teachers/export-excel" class="btn btn-outline-primary">
@@ -72,7 +72,7 @@
             <td>{{ t.phone or '-' }}</td>
             <td>{{ t.email or '-' }}</td>
             <td class="text-center">
-              <form action="/teachers/{{ t.id }}/delete" method="post" class="d-inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data guru ini? (Soft Delete)');">
+              <form action="/teachers/{{ t.id }}/delete" method="post" class="d-inline" data-confirm-delete="Apakah Anda yakin ingin menghapus data guru ini? (Soft Delete)">
                 <button type="submit" class="btn btn-outline-danger btn-sm" title="Hapus Data">
                   <i class="fa-solid fa-trash-can"></i>
                 </button>
@@ -118,7 +118,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title fw-bold"><i class="fa-solid fa-user-plus text-primary me-2"></i> Tambah Data Guru Baru</h5>
-        <button type="button" class="btn-close" data-coreui-dismiss="modal" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-modal-close="true" aria-label="Close"></button>
       </div>
       <form action="/teachers" method="post">
         <div class="modal-body row g-3">
@@ -160,7 +160,7 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-coreui-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-secondary" data-modal-close="true">Batal</button>
           <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i> Simpan Data Guru</button>
         </div>
       </form>
@@ -175,7 +175,7 @@
       <form method="POST" action="/teachers/import" enctype="multipart/form-data">
         <div class="modal-header bg-success text-white">
           <h5 class="modal-title" id="modalImportGuruLabel"><i class="fa-solid fa-file-excel me-2"></i> Impor Massal Data Guru dari Excel</h5>
-          <button type="button" class="btn-close btn-close-white" data-coreui-dismiss="modal" aria-label="Close"></button>
+          <button type="button" class="btn-close btn-close-white" data-modal-close="true" aria-label="Close"></button>
         </div>
         <div class="modal-body p-4">
           <div class="alert alert-info border-0 d-flex align-items-center mb-3">
@@ -195,7 +195,7 @@
           </div>
         </div>
         <div class="modal-footer bg-light">
-          <button type="button" class="btn btn-secondary" data-coreui-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-secondary" data-modal-close="true">Batal</button>
           <button type="submit" class="btn btn-success"><i class="fa-solid fa-upload me-1"></i> Mulai Impor Data</button>
         </div>
       </form>

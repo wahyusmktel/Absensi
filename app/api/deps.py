@@ -10,6 +10,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit_context import set_actor_id
 from app.core.database import get_db
 from app.core.security import decode_access_token
 from app.models.models import User, UserRole
@@ -41,10 +42,16 @@ async def get_current_user_from_token(
     except ValueError:
         return None
 
-    # Query pengguna aktif
-    query = select(User).where(User.id == user_id, User.is_active == True)
+    # Query pengguna aktif & belum soft-delete
+    query = select(User).where(
+        User.id == user_id,
+        User.is_active == True,
+        User.deleted_at.is_(None),
+    )
     result = await db.execute(query)
     user = result.scalar_one_or_none()
+    if user:
+        set_actor_id(user.id)
     return user
 
 

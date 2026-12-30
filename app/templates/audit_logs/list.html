@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+
+{% block title %}Audit Log ISO/IEC 27001 - PresensiPintar SMP{% endblock %}
+
+{% block breadcrumb %}
+<li>Audit Log ISO 27001</li>
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+      <i class="fa-solid fa-shield-halved text-brand-600"></i>
+      Audit Log Keamanan & Aktivitas Sistem
+    </h1>
+    <p class="text-sm text-slate-500 mt-0.5">Pencatatan aktivitas sistem dan peristiwa keamanan sesuai standar ISO/IEC 27001:2022 (Kontrol A.8.15).</p>
+  </div>
+  <a href="/audit-logs/export-excel?search={{ search }}&severity={{ selected_severity }}" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition">
+    <i class="fa-solid fa-file-excel"></i> Export Excel Analisa
+  </a>
+</div>
+
+<!-- Filter & Pencarian -->
+<div class="bg-white rounded-2xl border border-slate-200 p-4 mb-5 shadow-sm">
+  <form method="get" action="/audit-logs" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+    <div class="md:col-span-6">
+      <label class="form-label">Pencarian Cepat</label>
+      <input type="text" name="search" value="{{ search }}" placeholder="Cari email aktor, aksi, path URL, IP address..." class="pp-input">
+    </div>
+    <div class="md:col-span-3">
+      <label class="form-label">Tingkat Severity</label>
+      <select name="severity" class="pp-input">
+        <option value="">Semua Severity</option>
+        <option value="INFO" {% if selected_severity == 'INFO' %}selected{% endif %}>INFO</option>
+        <option value="WARNING" {% if selected_severity == 'WARNING' %}selected{% endif %}>WARNING</option>
+        <option value="CRITICAL" {% if selected_severity == 'CRITICAL' %}selected{% endif %}>CRITICAL</option>
+      </select>
+    </div>
+    <div class="md:col-span-3 flex gap-2">
+      <button type="submit" data-loading-text="Mencari..." class="flex-1 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition">
+        <i class="fa-solid fa-magnifying-glass mr-1"></i> Cari
+      </button>
+      <a href="/audit-logs" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-semibold">Reset</a>
+    </div>
+  </form>
+</div>
+
+<!-- Tabel Audit Log (10 Data / Halaman) -->
+<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+  <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between text-xs text-slate-500">
+    <span>Menampilkan <strong>{{ logs|length }}</strong> dari <strong>{{ total_count }}</strong> catatan audit</span>
+    <span>Halaman {{ page }} / {{ total_pages }}</span>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Waktu (UTC)</th>
+          <th>Aktor</th>
+          <th>Aksi & Resource</th>
+          <th>Severity</th>
+          <th>IP / Path</th>
+          <th class="text-center">Detail</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td class="font-mono text-xs text-slate-600 whitespace-nowrap">
+            {{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') if log.created_at else '-' }}
+          </td>
+          <td>
+            <div class="font-semibold text-slate-900 text-xs">{{ log.actor_email or 'Sistem / Anonim' }}</div>
+            <div class="text-[11px] text-slate-400 uppercase">{{ log.actor_role or '-' }}</div>
+          </td>
+          <td>
+            <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-mono text-[11px] font-bold">{{ log.action }}</span>
+            <div class="text-xs text-slate-500 mt-0.5">{{ log.resource_type }}</div>
+          </td>
+          <td>
+            {% if log.severity == 'CRITICAL' %}
+            <span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold">CRITICAL</span>
+            {% elif log.severity == 'WARNING' %}
+            <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">WARNING</span>
+            {% else %}
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">INFO</span>
+            {% endif %}
+          </td>
+          <td class="text-xs">
+            <div class="font-mono text-slate-700">{{ log.ip_address or '-' }}</div>
+            <div class="text-slate-400 truncate max-w-[220px]" title="{{ log.request_path }}">{{ log.request_method }} {{ log.request_path }}</div>
+          </td>
+          <td class="text-center">
+            <button
+              type="button"
+              onclick="openAuditDetailModal(this)"
+              data-action="{{ log.action }}"
+              data-actor="{{ log.actor_email or 'Sistem' }}"
+              data-ip="{{ log.ip_address or '-' }}"
+              data-path="{{ log.request_method }} {{ log.request_path }}"
+              data-ua="{{ log.user_agent or '-' }}"
+              data-details="{{ log.details or '{}' }}"
+              class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-brand-300 hover:bg-brand-50 text-slate-600 hover:text-brand-600 text-xs font-semibold transition"
+            >
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="text-center py-10 text-slate-400">Belum ada catatan audit log yang sesuai filter.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Paginasi 10 Data / Halaman -->
+  {% if total_pages > 1 %}
+  <div class="px-5 py-3.5 border-t border-slate-100 flex items-center justify-between">
+    <span class="text-xs text-slate-500">10 data per halaman</span>
+    <ul class="pagination">
+      <li class="page-item {% if page <= 1 %}disabled{% endif %}">
+        <a class="page-link" href="/audit-logs?page={{ page - 1 }}&search={{ search }}&severity={{ selected_severity }}">&laquo;</a>
+      </li>
+      {% for p in range(1, total_pages + 1) %}
+      {% if p == 1 or p == total_pages or (p >= page - 2 and p <= page + 2) %}
+      <li class="page-item {% if p == page %}active{% endif %}">
+        <a class="page-link" href="/audit-logs?page={{ p }}&search={{ search }}&severity={{ selected_severity }}">{{ p }}</a>
+      </li>
+      {% endif %}
+      {% endfor %}
+      <li class="page-item {% if page >= total_pages %}disabled{% endif %}">
+        <a class="page-link" href="/audit-logs?page={{ page + 1 }}&search={{ search }}&severity={{ selected_severity }}">&raquo;</a>
+      </li>
+    </ul>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Modal Interaktif Detail Audit Log (Draggable, Maximizable, Strict Close) -->
+<div id="auditDetailModal" class="app-modal">
+  <div class="app-modal-dialog modal-lg">
+    <div class="app-modal-content">
+      <div class="app-modal-header">
+        <h3 class="app-modal-title"><i class="fa-solid fa-shield-halved text-brand-600"></i> Detail Catatan Audit ISO 27001</h3>
+      </div>
+      <div class="app-modal-body space-y-3 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs text-slate-400">Aksi</div>
+            <div id="mdAction" class="font-bold text-slate-900 mt-0.5"></div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs text-slate-400">Aktor</div>
+            <div id="mdActor" class="font-semibold text-slate-900 mt-0.5"></div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs text-slate-400">IP Address</div>
+            <div id="mdIp" class="font-mono text-slate-800 mt-0.5"></div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs text-slate-400">Endpoint</div>
+            <div id="mdPath" class="font-mono text-xs text-slate-800 mt-0.5 break-all"></div>
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-xs text-slate-400">User Agent</div>
+          <div id="mdUa" class="text-xs text-slate-700 mt-0.5 break-all"></div>
+        </div>
+        <div>
+          <div class="text-xs font-semibold text-slate-500 mb-1">Payload / Konteks Tambahan (JSON)</div>
+          <pre id="mdDetails" class="p-3 rounded-xl bg-slate-900 text-rose-100 text-xs overflow-x-auto max-h-60"></pre>
+        </div>
+      </div>
+      <div class="app-modal-footer">
+        <button type="button" data-modal-close="true" class="btn btn-secondary">Tutup</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function openAuditDetailModal(btn) {
+    document.getElementById("mdAction").textContent = btn.dataset.action || "-";
+    document.getElementById("mdActor").textContent = btn.dataset.actor || "-";
+    document.getElementById("mdIp").textContent = btn.dataset.ip || "-";
+    document.getElementById("mdPath").textContent = btn.dataset.path || "-";
+    document.getElementById("mdUa").textContent = btn.dataset.ua || "-";
+    let raw = btn.dataset.details || "{}";
+    try {
+      raw = JSON.stringify(JSON.parse(raw), null, 2);
+    } catch (e) {}
+    document.getElementById("mdDetails").textContent = raw;
+    window.AppModal.open("#auditDetailModal");
+  }
+</script>
+{% endblock %}

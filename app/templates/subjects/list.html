@@ -15,7 +15,7 @@
       <p class="text-body-secondary small mb-0">Kelola daftar mata pelajaran (Mapel) kurikulum SMP</p>
     </div>
     <div>
-      <button class="btn btn-primary" data-coreui-toggle="modal" data-coreui-target="#modalTambahMapel">
+      <button class="btn btn-primary" data-modal-target="#modalTambahMapel">
         <i class="fa-solid fa-plus me-1"></i> Tambah Mata Pelajaran
       </button>
     </div>
@@ -52,7 +52,7 @@
             <td><span class="badge bg-secondary">Kelas {{ s.grade_level }}</span></td>
             <td>{{ s.description or '-' }}</td>
             <td class="text-center">
-              <form action="/subjects/{{ s.id }}/delete" method="post" class="d-inline" onsubmit="return confirm('Hapus data mata pelajaran ini? (Soft Delete)');">
+              <form action="/subjects/{{ s.id }}/delete" method="post" class="d-inline" data-confirm-delete="Hapus data mata pelajaran ini? (Soft Delete)">
                 <button type="submit" class="btn btn-outline-danger btn-sm" title="Hapus Mapel">
                   <i class="fa-solid fa-trash-can"></i>
                 </button>
@@ -98,7 +98,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title fw-bold"><i class="fa-solid fa-book-medical text-primary me-2"></i> Tambah Mata Pelajaran</h5>
-        <button type="button" class="btn-close" data-coreui-dismiss="modal" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-modal-close="true" aria-label="Close"></button>
       </div>
       <form action="/subjects" method="post">
         <div class="modal-body row g-3">
@@ -125,7 +125,7 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-coreui-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-secondary" data-modal-close="true">Batal</button>
           <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i> Simpan Mapel</button>
         </div>
       </form>

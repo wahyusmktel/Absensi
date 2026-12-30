@@ -2,133 +2,148 @@
 <html lang="id">
   <head>
     <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-    <title>Pendaftaran Sekolah Baru - PresensiPintar</title>
-    <link rel="icon" type="image/png" sizes="32x32" href="/static/assets/favicon/favicon-32x32.png">
-    
-    <!-- CoreUI & Font Awesome styles -->
-    <link rel="stylesheet" href="/static/vendors/simplebar/css/simplebar.css">
-    <link rel="stylesheet" href="/static/css/vendors/simplebar.css">
-    <link href="/static/css/style.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <script src="/static/js/config.js"></script>
-    <script src="/static/js/color-modes.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ request.state.csrf_token if request and request.state and request.state.csrf_token else '' }}">
+    <title>Registrasi Sekolah - PresensiPintar SMP</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+            colors: {
+              brand: {
+                50: '#fff1f2', 100: '#ffe4e6', 200: '#fecdd3',
+                500: '#f43f5e', 600: '#e11d48', 700: '#be123c',
+              },
+            },
+          },
+        },
+      };
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="stylesheet" href="/static/css/app-tailwind.css">
   </head>
-  <body>
-    <div class="bg-body-tertiary min-vh-100 py-5 d-flex flex-row align-items-center">
-      <div class="container" style="max-width: 44rem">
-        <div class="d-flex flex-column gap-3">
-          
-          <!-- Logo & Brand Header -->
-          <div class="text-center mb-2">
-            <div class="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded-circle p-3 mb-2 shadow-sm" style="width: 64px; height: 64px;">
-              <i class="fa-solid fa-graduation-cap fa-2x"></i>
-            </div>
-            <h1 class="h3 fw-bold mb-1">PresensiPintar</h1>
-            <p class="text-body-secondary small">Formulir Pendaftaran Registrasi Sekolah Menengah Pertama</p>
+  <body class="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8">
+    {% if error_msg is defined and error_msg %}
+    <div id="serverFlashToast" class="hidden" data-message="{{ error_msg }}" data-category="error"></div>
+    {% endif %}
+
+    <div class="max-w-3xl mx-auto">
+      <div class="text-center mb-6">
+        <a href="/login" class="inline-flex items-center gap-2.5 text-slate-900 font-extrabold text-xl">
+          <span class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
+            <i class="fa-solid fa-graduation-cap"></i>
+          </span>
+          <span>Presensi<span class="text-brand-600">Pintar</span> SMP</span>
+        </a>
+        <p class="text-sm text-slate-500 mt-1.5">Pendaftaran Institusi Sekolah & Akun Operator Sekolah</p>
+      </div>
+
+      <div class="bg-white rounded-3xl shadow-xl shadow-slate-200/60 border border-slate-200 overflow-hidden">
+        <div class="bg-brand-600 px-8 py-5 text-white flex items-center justify-between">
+          <div>
+            <h1 class="text-lg font-bold">Formulir Registrasi Sekolah Baru</h1>
+            <p class="text-xs text-rose-100 mt-0.5">Lengkapi profil sekolah SMP dan data akun operator pengelola.</p>
+          </div>
+          <i class="fa-solid fa-school text-2xl text-rose-200"></i>
+        </div>
+
+        <form method="post" action="/register" class="p-8 space-y-7">
+          <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token if request and request.state and request.state.csrf_token else '' }}">
+          <div class="hp-field" aria-hidden="true">
+            <input type="text" name="website_hp" tabindex="-1" autocomplete="off">
           </div>
 
-          <!-- Alert Pesan Error -->
           {% if error_msg %}
-          <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="fa-solid fa-triangle-exclamation me-2"></i> <strong>Gagal:</strong> {{ error_msg }}
-            <button type="button" class="btn-close" data-coreui-dismiss="alert" aria-label="Close"></button>
+          <div class="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700 flex items-center gap-2.5">
+            <i class="fa-solid fa-circle-exclamation text-brand-600"></i>
+            <span>{{ error_msg }}</span>
           </div>
           {% endif %}
 
-          <div class="card p-4 shadow-sm border-0">
-            <div class="card-body">
-              <form class="row g-3" action="/register" method="post" autocomplete="off">
-                
-                <!-- BAGIAN 1: PROFIL SEKOLAH -->
-                <div class="col-12 border-bottom pb-2 mb-2">
-                  <h5 class="fw-bold text-primary mb-1">
-                    <i class="fa-solid fa-school me-2"></i> Data Identitas Sekolah
-                  </h5>
-                  <span class="text-body-secondary small">Pastikan NPSN sesuai dengan data Dapodik resmi Kemendikbud</span>
-                </div>
-
-                <div class="col-md-6">
-                  <label class="form-label fw-semibold" for="school_npsn">NPSN Sekolah <span class="text-danger">*</span></label>
-                  <input class="form-control" id="school_npsn" name="school_npsn" type="text" placeholder="Contoh: 20101234" required value="{{ form.school_npsn if form else '' }}">
-                  <div class="form-text">Nomor Pokok Sekolah Nasional (8 digit).</div>
-                </div>
-
-                <div class="col-md-6">
-                  <label class="form-label fw-semibold" for="school_name">Nama Sekolah <span class="text-danger">*</span></label>
-                  <input class="form-control" id="school_name" name="school_name" type="text" placeholder="Contoh: SMP Negeri 1 Jakarta" required value="{{ form.school_name if form else '' }}">
-                </div>
-
-                <div class="col-12">
-                  <label class="form-label fw-semibold" for="school_address">Alamat Lengkap Sekolah</label>
-                  <textarea class="form-control" id="school_address" name="school_address" rows="2" placeholder="Jl. Pendidikan No. 1, Kecamatan...">{{ form.school_address if form else '' }}</textarea>
-                </div>
-
-                <div class="col-md-6">
-                  <label class="form-label fw-semibold" for="school_phone">Nomor Telepon Sekolah</label>
-                  <input class="form-control" id="school_phone" name="school_phone" type="text" placeholder="(021) 1234567" value="{{ form.school_phone if form else '' }}">
-                </div>
-
-                <div class="col-md-6">
-                  <label class="form-label fw-semibold" for="school_email">Email Resmi Sekolah</label>
-                  <input class="form-control" id="school_email" name="school_email" type="email" placeholder="info@smpn1.sch.id" value="{{ form.school_email if form else '' }}">
-                </div>
-
-                <!-- BAGIAN 2: AKUN OPERATOR SEKOLAH -->
-                <div class="col-12 border-bottom pb-2 mb-2 mt-4">
-                  <h5 class="fw-bold text-primary mb-1">
-                    <i class="fa-solid fa-user-gear me-2"></i> Data Akun Operator / Admin Sekolah
-                  </h5>
-                  <span class="text-body-secondary small">Akun ini akan bertindak sebagai Administrator utama untuk sekolah yang bersangkutan</span>
-                </div>
-
-                <div class="col-md-6">
-                  <label class="form-label fw-semibold" for="operator_name">Nama Lengkap Operator <span class="text-danger">*</span></label>
-                  <input class="form-control" id="operator_name" name="operator_name" type="text" placeholder="Contoh: Budi Santoso, S.Kom" required value="{{ form.operator_name if form else '' }}">
-                </div>
-
-                <div class="col-md-6">
-                  <label class="form-label fw-semibold" for="operator_nip">NIP / NUPTK (Opsional)</label>
-                  <input class="form-control" id="operator_nip" name="operator_nip" type="text" placeholder="Contoh: 198501012010011001" value="{{ form.operator_nip if form else '' }}">
-                </div>
-
-                <div class="col-md-6">
-                  <label class="form-label fw-semibold" for="operator_email">Email Akun Login <span class="text-danger">*</span></label>
-                  <input class="form-control" id="operator_email" name="operator_email" type="email" placeholder="operator@smpn1.sch.id" required value="{{ form.operator_email if form else '' }}">
-                  <div class="form-text">Digunakan untuk login ke sistem.</div>
-                </div>
-
-                <div class="col-md-6">
-                  <label class="form-label fw-semibold" for="operator_phone">Nomor WhatsApp / HP</label>
-                  <input class="form-control" id="operator_phone" name="operator_phone" type="text" placeholder="081234567890" value="{{ form.operator_phone if form else '' }}">
-                </div>
-
-                <div class="col-12">
-                  <label class="form-label fw-semibold" for="operator_password">Kata Sandi (Password) <span class="text-danger">*</span></label>
-                  <input class="form-control" id="operator_password" name="operator_password" type="password" placeholder="Minimal 8 karakter (kombinasi huruf & angka)" required minlength="8">
-                  <div class="form-text">Password dienkripsi dengan algoritma bcrypt tingkat industri.</div>
-                </div>
-
-                <div class="col-12 mt-4">
-                  <button class="btn btn-primary w-100 py-2 fw-semibold" type="submit">
-                    <i class="fa-solid fa-paper-plane me-1"></i> Daftarkan Sekolah & Buat Akun
-                  </button>
-                </div>
-              </form>
+          <!-- Bagian 1: Identitas Sekolah -->
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-brand-600 mb-4 flex items-center gap-2">
+              <i class="fa-solid fa-building"></i> 1. Identitas Sekolah
+            </h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="form-label">NPSN Sekolah <span class="text-brand-600">*</span></label>
+                <input type="text" name="school_npsn" required value="{{ form.school_npsn|default('') }}" placeholder="Contoh: 20100123" class="pp-input">
+              </div>
+              <div>
+                <label class="form-label">Nama Sekolah <span class="text-brand-600">*</span></label>
+                <input type="text" name="school_name" required value="{{ form.school_name|default('') }}" placeholder="Contoh: SMP Negeri 1 Nusantara" class="pp-input">
+              </div>
+              <div>
+                <label class="form-label">Email Resmi Sekolah</label>
+                <input type="email" name="school_email" value="{{ form.school_email|default('') }}" placeholder="info@smpn1.sch.id" class="pp-input">
+              </div>
+              <div>
+                <label class="form-label">Telepon Sekolah</label>
+                <input type="text" name="school_phone" value="{{ form.school_phone|default('') }}" placeholder="021-xxxxxxx" class="pp-input">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="form-label">Alamat Lengkap</label>
+                <textarea name="school_address" rows="2" placeholder="Jl. Pendidikan No. 1..." class="pp-input">{{ form.school_address|default('') }}</textarea>
+              </div>
             </div>
           </div>
 
-          <div class="text-center text-body-secondary">
-            Sudah memiliki akun terdaftar?
-            <a class="fw-semibold text-primary" href="/login">Masuk ke Sistem</a>
+          <hr class="border-slate-100">
+
+          <!-- Bagian 2: Akun Operator -->
+          <div>
+            <h2 class="text-sm font-bold uppercase tracking-wider text-brand-600 mb-4 flex items-center gap-2">
+              <i class="fa-solid fa-user-tie"></i> 2. Akun Operator Sekolah
+            </h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="form-label">Nama Lengkap Operator <span class="text-brand-600">*</span></label>
+                <input type="text" name="operator_name" required value="{{ form.operator_name|default('') }}" placeholder="Nama lengkap & gelar" class="pp-input">
+              </div>
+              <div>
+                <label class="form-label">NIP / NUPTK</label>
+                <input type="text" name="operator_nip" value="{{ form.operator_nip|default('') }}" placeholder="Opsional" class="pp-input">
+              </div>
+              <div>
+                <label class="form-label">Email Login Operator <span class="text-brand-600">*</span></label>
+                <input type="email" name="operator_email" required value="{{ form.operator_email|default('') }}" placeholder="operator@smpn1.sch.id" class="pp-input">
+              </div>
+              <div>
+                <label class="form-label">No. WhatsApp / HP</label>
+                <input type="text" name="operator_phone" value="{{ form.operator_phone|default('') }}" placeholder="08xxxxxxxxxx" class="pp-input">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="form-label">Kata Sandi Akun <span class="text-brand-600">*</span></label>
+                <input type="password" name="operator_password" required minlength="8" placeholder="Minimal 8 karakter (kombinasi huruf & angka)" class="pp-input">
+              </div>
+            </div>
           </div>
 
-        </div>
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-3">
+            <a href="/login" class="text-sm font-medium text-slate-500 hover:text-brand-600 inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-arrow-left text-xs"></i> Sudah punya akun? Masuk
+            </a>
+            <button
+              type="submit"
+              data-loading-text="Mendaftarkan sekolah..."
+              class="w-full sm:w-auto px-7 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-md shadow-brand-600/20 inline-flex items-center justify-center gap-2 transition"
+            >
+              <i class="fa-solid fa-check-circle"></i>
+              <span>Daftarkan Sekolah</span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
 
-    <!-- Scripts CoreUI -->
-    <script src="/static/vendors/@coreui/coreui/js/coreui.bundle.min.js"></script>
+    <script src="/static/js/app-ui.js"></script>
   </body>
 </html>

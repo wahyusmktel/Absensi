@@ -22,9 +22,9 @@ async def test_home_redirect_to_login():
 
 
 @pytest.mark.asyncio
-async def test_login_page_renders_coreui():
+async def test_login_page_renders_tailwind_ui():
     """
-    Memastikan halaman login berhasil dirender dengan elemen CoreUI.
+    Memastikan halaman login berhasil dirender dengan desain Tailwind CSS Soft Light & proteksi CSRF.
     """
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
@@ -32,7 +32,8 @@ async def test_login_page_renders_coreui():
         assert response.status_code == 200
         assert "PresensiPintar" in response.text
         assert "Masuk ke Akun Anda" in response.text
-        assert "/static/css/style.css" in response.text
+        assert "/static/css/app-tailwind.css" in response.text
+        assert "csrf_token" in response.text
 
 
 @pytest.mark.asyncio
@@ -65,6 +66,8 @@ async def test_register_school_and_login_flow():
         reg_res = await ac.post("/register", data=reg_payload, follow_redirects=False)
         assert reg_res.status_code in [302, 303], f"Registrasi gagal: {reg_res.text}"
         assert "/login" in reg_res.headers.get("location", "")
+        if reg_res.cookies.get("presensi_csrf"):
+            ac.headers["X-CSRF-Token"] = reg_res.cookies.get("presensi_csrf")
 
         # 2. Login Operator
         login_res = await ac.post(

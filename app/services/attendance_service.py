@@ -14,6 +14,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.csrf import sanitize_text, validate_image_upload
+from app.core.uuid7 import uuid7
 from app.models.models import (
     AcademicYear,
     AttendanceStatus,
@@ -166,14 +168,19 @@ class AttendanceService:
     def save_attendance_photo(photo_base64: str) -> str:
         """
         Menyimpan foto bukti kamera kelas format Base64 ke disk statis.
-        Mencegah file upload berbahaya dan menghasilkan nama file unik.
+        Menerapkan validasi anti-deface (magic bytes, batas 5MB, anti-polyglot)
+        dan penamaan ulang menggunakan UUIDv7 (RFC 9562).
         """
         # Hapus prefix data URL jika ada (e.g. data:image/jpeg;base64,...)
         if "," in photo_base64:
             photo_base64 = photo_base64.split(",")[1]
 
         file_bytes = base64.b64decode(photo_base64)
-        filename = f"att_{uuid.uuid4().hex}_{int(datetime.now().timestamp())}.jpg"
+        valid, msg, ext = validate_image_upload(file_bytes, "capture.jpg")
+        if not valid:
+            raise ValueError(msg)
+
+        filename = f"att_{uuid7().hex}{ext}"
         upload_dir = os.path.join("app", "static", "uploads", "attendances")
         os.makedirs(upload_dir, exist_ok=True)
         file_path = os.path.join(upload_dir, filename)
@@ -237,9 +244,9 @@ class AttendanceService:
             latitude=latitude,
             longitude=longitude,
             location_accuracy=location_accuracy,
-            teaching_material=teaching_material.strip() if teaching_material else None,
-            notes=notes.strip() if notes else None,
-            device_info=device_info
+            teaching_material=sanitize_text(teaching_material, 255) if teaching_material else None,
+            notes=sanitize_text(notes, 1000) if notes else None,
+            device_info=sanitize_text(device_info, 255) if device_info else None
         )
         db.add(att)
         await db.commit()

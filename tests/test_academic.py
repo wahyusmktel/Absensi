@@ -47,6 +47,8 @@ async def test_academic_and_master_data_workflow():
         }
         res_reg = await ac.post("/register", data=reg_payload, follow_redirects=False)
         assert res_reg.status_code in [302, 303]
+        if res_reg.cookies.get("presensi_csrf"):
+            ac.headers["X-CSRF-Token"] = res_reg.cookies.get("presensi_csrf")
 
         # Login Operator
         res_login = await ac.post("/login", data={"email": op_email, "password": "PasswordSuper123!"}, follow_redirects=False)

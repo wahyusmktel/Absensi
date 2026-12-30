@@ -20,7 +20,7 @@
       <a href="/duty-teachers/print" target="_blank" class="btn btn-outline-secondary">
         <i class="fa-solid fa-print me-1"></i> Cetak Jadwal Piket
       </a>
-      <button class="btn btn-primary" data-coreui-toggle="modal" data-coreui-target="#modalTambahPiket">
+      <button class="btn btn-primary" data-modal-target="#modalTambahPiket">
         <i class="fa-solid fa-user-plus me-1"></i> Tambah Petugas Piket
       </button>
     </div>
@@ -86,7 +86,7 @@
             <td>{{ dt.teacher.phone or '-' }}</td>
             <td>{{ dt.notes or '-' }}</td>
             <td class="text-center">
-              <form action="/duty-teachers/{{ dt.id }}/delete" method="post" class="d-inline" onsubmit="return confirm('Hapus penugasan piket guru ini? (Soft Delete)');">
+              <form action="/duty-teachers/{{ dt.id }}/delete" method="post" class="d-inline" data-confirm-delete="Hapus penugasan piket guru ini? (Soft Delete)">
                 <button type="submit" class="btn btn-outline-danger btn-sm" title="Hapus Piket">
                   <i class="fa-solid fa-trash-can"></i>
                 </button>
@@ -132,7 +132,7 @@
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title fw-bold"><i class="fa-solid fa-user-shield text-primary me-2"></i> Tambah Penugasan Guru Piket</h5>
-        <button type="button" class="btn-close" data-coreui-dismiss="modal" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-modal-close="true" aria-label="Close"></button>
       </div>
       <form action="/duty-teachers" method="post">
         <div class="modal-body row g-3">
@@ -163,7 +163,7 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-coreui-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-secondary" data-modal-close="true">Batal</button>
           <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i> Simpan Penugasan</button>
         </div>
       </form>

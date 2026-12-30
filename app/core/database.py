@@ -7,6 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.orm import declarative_base
 
 from app.core.config import settings
+from app.core.audit_context import register_audit_listeners
+
+# Aktifkan pelacakan otomatis created_by & updated_by pada seluruh operasi ORM
+register_audit_listeners()
 
 # Engine database asynchronous (asyncpg) untuk performa super cepat
 async_engine = create_async_engine(

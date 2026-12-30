@@ -16,7 +16,7 @@
         <p class="text-secondary mb-0">Kelola akun login untuk Kepala Sekolah, Dewan Guru, Staf Operator, dan Peserta Didik.</p>
       </div>
       <div>
-        <button type="button" class="btn btn-primary" data-coreui-toggle="modal" data-coreui-target="#addUserModal">
+        <button type="button" class="btn btn-primary" data-modal-target="#addUserModal">
           <i class="fa-solid fa-user-plus me-1"></i> Buat Akun Pengguna
         </button>
       </div>
@@ -113,7 +113,7 @@
       <form method="POST" action="/school/users">
         <div class="modal-header bg-primary text-white">
           <h5 class="modal-title" id="addUserModalLabel"><i class="fa-solid fa-user-plus me-2"></i> Tambah Akun Pengguna Baru</h5>
-          <button type="button" class="btn-close btn-close-white" data-coreui-dismiss="modal" aria-label="Close"></button>
+          <button type="button" class="btn-close btn-close-white" data-modal-close="true" aria-label="Close"></button>
         </div>
         <div class="modal-body p-4">
           <div class="mb-3">
@@ -149,7 +149,7 @@
           </div>
         </div>
         <div class="modal-footer bg-light">
-          <button type="button" class="btn btn-secondary" data-coreui-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-secondary" data-modal-close="true">Batal</button>
           <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i> Buat Akun</button>
         </div>
       </form>

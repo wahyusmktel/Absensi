@@ -163,14 +163,14 @@
 </div>
 
 <!-- MODAL FORM PRESENSI KEHADIRAN (KAMERA LIVE & AUTO GPS) -->
-<div class="modal fade" id="modalPresensi" tabindex="-1" aria-hidden="true" data-coreui-backdrop="static">
+<div class="app-modal" id="modalPresensi" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-lg">
     <div class="modal-content">
       <div class="modal-header">
         <h5 class="modal-title fw-bold text-primary">
           <i class="fa-solid fa-clipboard-check me-2"></i> Konfirmasi Kehadiran di Dalam Kelas
         </h5>
-        <button type="button" class="btn-close" data-coreui-dismiss="modal" onclick="stopCamera()" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-modal-close="true" onclick="stopCamera()" aria-label="Close"></button>
       </div>
       
       <form id="formAttendance" action="/attendance/submit" method="post">
@@ -262,7 +262,7 @@
         </div>
 
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-coreui-dismiss="modal" onclick="stopCamera()">Batal</button>
+          <button type="button" class="btn btn-secondary" data-modal-close="true" onclick="stopCamera()">Batal</button>
           <button type="submit" class="btn btn-success fw-bold" id="btnSubmitAttendance" disabled>
             <i class="fa-solid fa-check-circle me-1"></i> Simpan & Kirim Absensi
           </button>
@@ -280,7 +280,6 @@
   let hasPhoto = false;
 
   const modalEl = document.getElementById('modalPresensi');
-  const coreuiModal = new coreui.Modal(modalEl);
 
   // Pasang listener pada seluruh tombol buka absen
   document.querySelectorAll('.btn-buka-absen').forEach(button => {
@@ -305,8 +304,8 @@
       retakeSnapshot();
       checkSubmitEligibility();
 
-      // Buka modal & inisialisasi hardware
-      coreuiModal.show();
+      // Buka modal interaktif (draggable & maximizable) & inisialisasi hardware
+      window.AppModal.open(modalEl);
       startCamera();
       requestGeolocation();
     });
@@ -441,9 +440,9 @@
     }
   }
 
-  // Stop kamera jika modal ditutup
-  modalEl.addEventListener('hidden.coreui.modal', function () {
-    stopCamera();
+  // Stop kamera jika tombol tutup modal ditekan
+  modalEl.querySelectorAll('[data-modal-close]').forEach((btn) => {
+    btn.addEventListener('click', stopCamera);
   });
 </script>
 {% endblock %}

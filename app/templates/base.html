@@ -2,395 +2,243 @@
 <html lang="id">
   <head>
     <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-    <meta name="description" content="PresensiPintar - Sistem Absensi SMP Terpadu">
-    <title>{% block title %}PresensiPintar - Absensi SMP{% endblock %}</title>
-    
-    <!-- Favicon -->
-    <link rel="icon" type="image/png" sizes="32x32" href="/static/assets/favicon/favicon-32x32.png">
-    
-    <!-- CoreUI & Plugins CSS -->
-    <link rel="stylesheet" href="/static/vendors/simplebar/css/simplebar.css">
-    <link rel="stylesheet" href="/static/css/vendors/simplebar.css">
-    <link href="/static/css/style.css" rel="stylesheet">
-    
-    <!-- Font Awesome Icons (Humanity Icons) -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    
-    <script src="/static/js/config.js"></script>
-    <script src="/static/js/color-modes.js"></script>
-    
-    <style>
-      .app-brand-logo {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        text-decoration: none;
-        color: inherit;
-        font-weight: 700;
-        font-size: 1.25rem;
-      }
-      .badge-role {
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-      }
-      .sidebar-nav .nav-icon {
-        width: 1.25rem;
-        text-align: center;
-        margin-right: 0.75rem;
-        font-size: 1rem;
-      }
-      @media print {
-        #sidebar, header.header, footer.footer, .no-print, .btn, .breadcrumb {
-          display: none !important;
-        }
-        .wrapper {
-          padding: 0 !important;
-          margin: 0 !important;
-        }
-        body {
-          background-color: #fff !important;
-          color: #000 !important;
-        }
-      }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="PresensiPintar SMP - Sistem Informasi Absensi & Akademik Sekolah">
+    <meta name="csrf-token" content="{{ request.state.csrf_token if request and request.state and request.state.csrf_token else '' }}">
+    <title>{% block title %}PresensiPintar SMP{% endblock %}</title>
+
+    <!-- Font Standar Bersih (Inter) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            },
+            colors: {
+              brand: {
+                50: '#fff1f2',
+                100: '#ffe4e6',
+                200: '#fecdd3',
+                300: '#fda4af',
+                400: '#fb7185',
+                500: '#f43f5e',
+                600: '#e11d48',
+                700: '#be123c',
+                800: '#9f1239',
+                900: '#881337',
+              },
+            },
+          },
+        },
+      };
+    </script>
+
+    <!-- Font Awesome 6 (Ikon Fungsional Standar) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+    <!-- SweetAlert2 (Dialog Konfirmasi & Toast) -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- Stylesheet Sistem Desain PresensiPintar -->
+    <link rel="stylesheet" href="/static/css/app-tailwind.css">
     {% block extra_css %}{% endblock %}
   </head>
-  <body>
-    <!-- Sidebar -->
-    <div class="sidebar sidebar-dark sidebar-fixed border-end" id="sidebar">
-      <div class="sidebar-header border-bottom">
-        <div class="sidebar-brand me-auto">
-          <a href="/dashboard" class="app-brand-logo text-white">
-            <i class="fa-solid fa-graduation-cap text-primary fa-lg"></i>
-            <span>PresensiPintar</span>
-          </a>
-        </div>
-        <button class="btn-close d-lg-none" type="button" data-coreui-theme="dark" aria-label="Close" onclick="coreui.Sidebar.getInstance(document.querySelector('#sidebar')).toggle()"></button>
-      </div>
+  <body class="bg-slate-50 text-slate-800 antialiased">
+    {# Flash Toast tersembunyi untuk dibaca oleh app-ui.js #}
+    {% set _ft = request.state.flash_toast if (request and request.state and request.state.flash_toast) else none %}
+    {% if _ft %}
+    <div id="serverFlashToast" class="hidden" data-message="{{ _ft.message }}" data-category="{{ _ft.category }}"></div>
+    {% elif error_msg is defined and error_msg %}
+    <div id="serverFlashToast" class="hidden" data-message="{{ error_msg }}" data-category="error"></div>
+    {% elif success_msg is defined and success_msg %}
+    <div id="serverFlashToast" class="hidden" data-message="{{ success_msg }}" data-category="success"></div>
+    {% endif %}
 
-      <ul class="sidebar-nav" data-coreui="navigation" data-simplebar>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'dashboard' %}active{% endif %}" href="/dashboard">
-            <i class="fa-solid fa-gauge-high nav-icon"></i>
-            Dashboard
-          </a>
-        </li>
+    <!-- Backdrop Mobile Sidebar -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/40 z-30 hidden lg:hidden"></div>
 
-        {# ========================================== #}
-        {# MENU: SUPERADMIN                          #}
-        {# ========================================== #}
-        {% if user.role.value == 'superadmin' %}
-        <li class="nav-title">Super Administrator</li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'schools' %}active{% endif %}" href="/schools">
-            <i class="fa-solid fa-school-flag nav-icon"></i>
-            Data Sekolah
-            <span class="badge badge-sm bg-success ms-auto">Tenant</span>
+    <div class="min-h-screen flex">
+      <!-- SIDEBAR SOFT LIGHT (PUTIH & AKSEN MERAH CERAH) -->
+      <aside id="appSidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+        <!-- Brand Header -->
+        <div class="h-16 px-5 flex items-center justify-between border-b border-slate-100">
+          <a href="/dashboard" class="flex items-center gap-2.5 text-slate-900 font-bold text-lg tracking-tight">
+            <span class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
+              <i class="fa-solid fa-graduation-cap text-base"></i>
+            </span>
+            <span>Presensi<span class="text-brand-600">Pintar</span></span>
           </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'school_users' %}active{% endif %}" href="/school/users">
-            <i class="fa-solid fa-users-gear nav-icon"></i>
-            Akun Pengguna
-          </a>
-        </li>
-        {% endif %}
-
-        {# ========================================== #}
-        {# MENU: OPERATOR SEKOLAH                     #}
-        {# ========================================== #}
-        {% if user.role.value == 'operator_sekolah' %}
-        <li class="nav-title">Pendataan Awal</li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'academic_years' %}active{% endif %}" href="/academic-years">
-            <i class="fa-solid fa-calendar-days nav-icon"></i>
-            Tahun Pelajaran
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'teachers' %}active{% endif %}" href="/teachers">
-            <i class="fa-solid fa-chalkboard-user nav-icon"></i>
-            Data Guru
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'students' %}active{% endif %}" href="/students">
-            <i class="fa-solid fa-users nav-icon"></i>
-            Data Siswa
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'subjects' %}active{% endif %}" href="/subjects">
-            <i class="fa-solid fa-book-open-reader nav-icon"></i>
-            Mata Pelajaran
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'classrooms' %}active{% endif %}" href="/classrooms">
-            <i class="fa-solid fa-people-roof nav-icon"></i>
-            Data Kelas
-          </a>
-        </li>
-
-        <li class="nav-title">Manajemen Akademik</li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'schedules' %}active{% endif %}" href="/schedules">
-            <i class="fa-solid fa-clock-rotate-left nav-icon"></i>
-            Jadwal Pelajaran
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'duty_teachers' %}active{% endif %}" href="/duty-teachers">
-            <i class="fa-solid fa-user-shield nav-icon"></i>
-            Data Guru Piket
-          </a>
-        </li>
-
-        <li class="nav-title">Operasional Presensi</li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'attendance' %}active{% endif %}" href="/attendance">
-            <i class="fa-solid fa-camera-retro nav-icon"></i>
-            Monitoring Presensi
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'attendance_history' %}active{% endif %}" href="/attendance/history">
-            <i class="fa-solid fa-clock-rotate-left nav-icon"></i>
-            Riwayat Presensi Guru
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'reports' %}active{% endif %}" href="/principal/reports">
-            <i class="fa-solid fa-chart-line nav-icon"></i>
-            Rekapitulasi Kehadiran
-          </a>
-        </li>
-
-        <li class="nav-title">Pengaturan</li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'school_users' %}active{% endif %}" href="/school/users">
-            <i class="fa-solid fa-users-gear nav-icon"></i>
-            Akun Pengguna
-          </a>
-        </li>
-        {% endif %}
-
-        {# ========================================== #}
-        {# MENU: KEPALA SEKOLAH                       #}
-        {# ========================================== #}
-        {% if user.role.value == 'kepala_sekolah' %}
-        <li class="nav-title">Pengawasan & Laporan</li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'reports' %}active{% endif %}" href="/principal/reports">
-            <i class="fa-solid fa-chart-line nav-icon"></i>
-            Rekap Kehadiran Guru
-            <span class="badge badge-sm bg-primary ms-auto">Laporan</span>
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'attendance_history' %}active{% endif %}" href="/attendance/history">
-            <i class="fa-solid fa-clock-rotate-left nav-icon"></i>
-            Jurnal & Foto Presensi
-          </a>
-        </li>
-
-        <li class="nav-title">Monitoring Sekolah</li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'teachers' %}active{% endif %}" href="/teachers">
-            <i class="fa-solid fa-chalkboard-user nav-icon"></i>
-            Direktori Guru
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'students' %}active{% endif %}" href="/students">
-            <i class="fa-solid fa-users nav-icon"></i>
-            Data Siswa
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'schedules' %}active{% endif %}" href="/schedules">
-            <i class="fa-solid fa-calendar-days nav-icon"></i>
-            Jadwal Pelajaran
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'duty_teachers' %}active{% endif %}" href="/duty-teachers">
-            <i class="fa-solid fa-user-shield nav-icon"></i>
-            Petugas Guru Piket
-          </a>
-        </li>
-        {% endif %}
-
-        {# ========================================== #}
-        {# MENU: GURU                                 #}
-        {# ========================================== #}
-        {% if user.role.value == 'guru' %}
-        <li class="nav-title">Presensi Mengajar</li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'attendance' %}active{% endif %}" href="/attendance">
-            <i class="fa-solid fa-camera-retro nav-icon"></i>
-            Presensi di Kelas
-            <span class="badge badge-sm bg-danger ms-auto">GPS + Foto</span>
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'my_attendance' %}active{% endif %}" href="/teacher/my-attendance">
-            <i class="fa-solid fa-clock-rotate-left nav-icon"></i>
-            Riwayat Presensi Saya
-          </a>
-        </li>
-
-        <li class="nav-title">Kegiatan Akademik</li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'my_schedules' %}active{% endif %}" href="/teacher/my-schedules">
-            <i class="fa-solid fa-calendar-check nav-icon"></i>
-            Jadwal Mengajar Saya
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'duty_teachers' %}active{% endif %}" href="/duty-teachers">
-            <i class="fa-solid fa-user-shield nav-icon"></i>
-            Jadwal Guru Piket
-          </a>
-        </li>
-        {% endif %}
-
-        {# ========================================== #}
-        {# MENU: SISWA                                #}
-        {# ========================================== #}
-        {% if user.role.value == 'siswa' %}
-        <li class="nav-title">Portal Siswa</li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'my_class_schedule' %}active{% endif %}" href="/student/my-class-schedule">
-            <i class="fa-solid fa-calendar-days nav-icon"></i>
-            Jadwal Pelajaran Kelas
-          </a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link {% if active_menu == 'duty_teachers' %}active{% endif %}" href="/duty-teachers">
-            <i class="fa-solid fa-user-shield nav-icon"></i>
-            Guru Piket Hari Ini
-          </a>
-        </li>
-        {% endif %}
-      </ul>
-
-      <div class="sidebar-footer border-top d-none d-md-flex p-2 text-center text-secondary small">
-        <i class="fa-solid fa-circle-check text-success me-1"></i> PresensiPintar v1.0.0
-      </div>
-    </div>
-
-    <!-- Wrapper Konten Utama -->
-    <div class="wrapper d-flex flex-column min-vh-100 bg-light dark:bg-transparent">
-      <!-- Header / Navbar Atas -->
-      <header class="header header-sticky mb-4 p-0 border-bottom">
-        <div class="container-fluid border-bottom px-4">
-          <button class="header-toggler" type="button" onclick="coreui.Sidebar.getInstance(document.querySelector('#sidebar')).toggle()" style="margin-inline-start: -14px;">
-            <i class="fa-solid fa-bars fa-lg"></i>
+          <button id="sidebarCloseBtn" type="button" class="lg:hidden w-8 h-8 rounded-lg text-slate-500 hover:bg-rose-50 hover:text-brand-600 flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
           </button>
+        </div>
 
-          <ul class="header-nav d-none d-lg-flex">
-            <li class="nav-item">
-              <span class="nav-link fw-semibold text-primary">
-                {% if school %}
-                  <i class="fa-solid fa-school text-primary me-1"></i> {{ school.name }} (NPSN: {{ school.npsn }})
-                {% else %}
-                  <i class="fa-solid fa-globe text-primary me-1"></i> Portal Pusat Super Administrator
-                {% endif %}
-              </span>
-            </li>
-          </ul>
+        <!-- Menu Navigasi per Peran -->
+        <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm">
+          {% macro nav_link(href, icon, label, key, badge_text='') %}
+          <a href="{{ href }}" class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition-colors {% if active_menu == key %}bg-brand-50 text-brand-700 font-semibold border border-brand-200/70{% else %}text-slate-600 hover:bg-slate-50 hover:text-slate-900{% endif %}">
+            <i class="{{ icon }} w-5 text-center {% if active_menu == key %}text-brand-600{% else %}text-slate-400{% endif %}"></i>
+            <span class="flex-1 truncate">{{ label }}</span>
+            {% if badge_text %}
+            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-brand-600 text-white">{{ badge_text }}</span>
+            {% endif %}
+          </a>
+          {% endmacro %}
 
-          <ul class="header-nav ms-auto align-items-center">
-            <!-- Pengatur Tema Terang / Gelap CoreUI -->
-            <li class="nav-item dropdown">
-              <button class="btn btn-link nav-link py-2 px-2 d-flex align-items-center" type="button" aria-expanded="false" data-coreui-toggle="dropdown">
-                <i class="fa-solid fa-circle-half-stroke fa-lg"></i>
-              </button>
-              <ul class="dropdown-menu dropdown-menu-end" style="--cui-dropdown-min-width: 8rem;">
-                <li><button class="dropdown-item d-flex align-items-center active" type="button" data-coreui-theme-value="light"><i class="fa-regular fa-sun me-2"></i>Light</button></li>
-                <li><button class="dropdown-item d-flex align-items-center" type="button" data-coreui-theme-value="dark"><i class="fa-regular fa-moon me-2"></i>Dark</button></li>
-                <li><button class="dropdown-item d-flex align-items-center" type="button" data-coreui-theme-value="auto"><i class="fa-solid fa-circle-half-stroke me-2"></i>Auto</button></li>
-              </ul>
-            </li>
+          {{ nav_link('/dashboard', 'fa-solid fa-gauge-high', 'Dashboard', 'dashboard') }}
 
-            <!-- User Menu -->
-            <li class="nav-item dropdown ms-2">
-              <a class="nav-link py-0 pe-0" data-coreui-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">
-                <div class="avatar avatar-md bg-primary text-white fw-bold d-flex align-items-center justify-content-center rounded-circle">
-                  {{ user.full_name[:2].upper() }}
-                </div>
-              </a>
-              <div class="dropdown-menu dropdown-menu-end pt-0 shadow-sm" style="min-width: 14rem;">
-                <div class="dropdown-header bg-body-tertiary text-body-secondary fw-semibold rounded-top mb-2">
-                  <i class="fa-solid fa-user me-1"></i> Akun Masuk
-                </div>
-                <div class="px-3 py-1">
-                  <div class="fw-bold">{{ user.full_name }}</div>
-                  <small class="text-secondary d-block">{{ user.email }}</small>
-                  <span class="badge bg-primary mt-1 badge-role">{{ user.role.value }}</span>
-                </div>
-                <div class="dropdown-divider"></div>
-                <a class="dropdown-item text-danger fw-semibold" href="/logout">
-                  <i class="fa-solid fa-right-from-bracket me-2"></i>
-                  Keluar (Logout)
-                </a>
+          {# SUPERADMIN #}
+          {% if user.role.value == 'superadmin' %}
+          <div class="pt-4 pb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Super Administrator</div>
+          {{ nav_link('/schools', 'fa-solid fa-school', 'Data Sekolah', 'schools', 'Tenant') }}
+          {{ nav_link('/school/users', 'fa-solid fa-users-gear', 'Akun Pengguna', 'school_users') }}
+          {{ nav_link('/audit-logs', 'fa-solid fa-shield-halved', 'Audit Log ISO', 'audit_logs', 'ISO') }}
+          {% endif %}
+
+          {# OPERATOR SEKOLAH #}
+          {% if user.role.value == 'operator_sekolah' %}
+          <div class="pt-4 pb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Pendataan Awal</div>
+          {{ nav_link('/academic-years', 'fa-solid fa-calendar-days', 'Tahun Pelajaran', 'academic_years') }}
+          {{ nav_link('/teachers', 'fa-solid fa-chalkboard-user', 'Data Guru', 'teachers') }}
+          {{ nav_link('/students', 'fa-solid fa-user-graduate', 'Data Siswa', 'students') }}
+          {{ nav_link('/subjects', 'fa-solid fa-book-open', 'Mata Pelajaran', 'subjects') }}
+          {{ nav_link('/classrooms', 'fa-solid fa-door-open', 'Data Kelas', 'classrooms') }}
+
+          <div class="pt-4 pb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Akademik & Piket</div>
+          {{ nav_link('/schedules', 'fa-solid fa-calendar-week', 'Jadwal Pelajaran', 'schedules') }}
+          {{ nav_link('/duty-teachers', 'fa-solid fa-user-shield', 'Data Guru Piket', 'duty_teachers') }}
+
+          <div class="pt-4 pb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Presensi & Laporan</div>
+          {{ nav_link('/attendance', 'fa-solid fa-camera', 'Monitoring Presensi', 'attendance') }}
+          {{ nav_link('/attendance/history', 'fa-solid fa-clock-rotate-left', 'Riwayat Presensi', 'attendance_history') }}
+          {{ nav_link('/principal/reports', 'fa-solid fa-chart-column', 'Rekap Kehadiran', 'reports') }}
+
+          <div class="pt-4 pb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Keamanan & Akun</div>
+          {{ nav_link('/school/users', 'fa-solid fa-users-gear', 'Akun Pengguna', 'school_users') }}
+          {{ nav_link('/audit-logs', 'fa-solid fa-shield-halved', 'Audit Log ISO', 'audit_logs') }}
+          {% endif %}
+
+          {# KEPALA SEKOLAH #}
+          {% if user.role.value == 'kepala_sekolah' %}
+          <div class="pt-4 pb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Pengawasan & Laporan</div>
+          {{ nav_link('/principal/reports', 'fa-solid fa-chart-column', 'Rekap Kehadiran Guru', 'reports') }}
+          {{ nav_link('/attendance/history', 'fa-solid fa-clock-rotate-left', 'Jurnal & Foto Presensi', 'attendance_history') }}
+          {{ nav_link('/audit-logs', 'fa-solid fa-shield-halved', 'Audit Log ISO', 'audit_logs') }}
+
+          <div class="pt-4 pb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Monitoring Sekolah</div>
+          {{ nav_link('/teachers', 'fa-solid fa-chalkboard-user', 'Direktori Guru', 'teachers') }}
+          {{ nav_link('/students', 'fa-solid fa-user-graduate', 'Data Siswa', 'students') }}
+          {{ nav_link('/schedules', 'fa-solid fa-calendar-week', 'Jadwal Pelajaran', 'schedules') }}
+          {{ nav_link('/duty-teachers', 'fa-solid fa-user-shield', 'Guru Piket', 'duty_teachers') }}
+          {% endif %}
+
+          {# GURU #}
+          {% if user.role.value == 'guru' %}
+          <div class="pt-4 pb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Presensi Mengajar</div>
+          {{ nav_link('/attendance', 'fa-solid fa-camera', 'Presensi di Kelas', 'attendance', 'GPS') }}
+          {{ nav_link('/teacher/my-attendance', 'fa-solid fa-clock-rotate-left', 'Riwayat Presensi Saya', 'my_attendance') }}
+
+          <div class="pt-4 pb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Akademik</div>
+          {{ nav_link('/teacher/my-schedules', 'fa-solid fa-calendar-check', 'Jadwal Mengajar', 'my_schedules') }}
+          {{ nav_link('/duty-teachers', 'fa-solid fa-user-shield', 'Jadwal Guru Piket', 'duty_teachers') }}
+          {% endif %}
+
+          {# SISWA #}
+          {% if user.role.value == 'siswa' %}
+          <div class="pt-4 pb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">Akademik Siswa</div>
+          {{ nav_link('/student/schedule', 'fa-solid fa-calendar-week', 'Jadwal Pelajaran Kelas', 'student_schedule') }}
+          {{ nav_link('/duty-teachers', 'fa-solid fa-user-shield', 'Guru Piket Sekolah', 'duty_teachers') }}
+          {% endif %}
+        </nav>
+
+        <!-- Footer Info Keamanan Sidebar -->
+        <div class="p-3 border-t border-slate-100">
+          <div class="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2.5 flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-lock text-xs"></i>
+            </span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-700 truncate">ISO/IEC 27001:2022</div>
+              <div class="text-[11px] text-slate-400 truncate">Audit & Proteksi Aktif</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- KONTEN UTAMA -->
+      <div class="flex-1 flex flex-col min-w-0 lg:pl-64">
+        <!-- TOPBAR PUTIH BERSIH -->
+        <header id="appTopbar" class="sticky top-0 z-20 h-16 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3 min-w-0">
+            <button id="sidebarOpenBtn" type="button" class="lg:hidden w-9 h-9 rounded-xl border border-slate-200 text-slate-600 hover:bg-brand-50 hover:text-brand-600 flex items-center justify-center">
+              <i class="fa-solid fa-bars"></i>
+            </button>
+
+            <!-- Breadcrumb -->
+            <nav aria-label="breadcrumb" class="hidden sm:flex items-center text-sm text-slate-500 gap-2 truncate">
+              <a href="/dashboard" class="hover:text-brand-600 font-medium">Beranda</a>
+              <i class="fa-solid fa-chevron-right text-[10px] text-slate-300"></i>
+              <ol class="flex items-center gap-2 font-semibold text-slate-800 list-none m-0 p-0">
+                {% block breadcrumb %}
+                <li>Dashboard</li>
+                {% endblock %}
+              </ol>
+            </nav>
+          </div>
+
+          <!-- Profil Pengguna & Tombol Keluar -->
+          <div class="flex items-center gap-3">
+            {% if school %}
+            <span class="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200/70">
+              <i class="fa-solid fa-school text-[11px]"></i>
+              <span class="max-w-[180px] truncate">{{ school.name }}</span>
+            </span>
+            {% endif %}
+
+            <div class="flex items-center gap-2.5 pl-2 border-l border-slate-200">
+              <div class="w-9 h-9 rounded-full bg-brand-600 text-white font-bold text-sm flex items-center justify-center uppercase shadow-sm">
+                {{ user.full_name[:1] if user and user.full_name else 'U' }}
               </div>
-            </li>
-          </ul>
-        </div>
-
-        <div class="container-fluid px-4">
-          <nav aria-label="breadcrumb">
-            <ol class="breadcrumb my-0">
-              <li class="breadcrumb-item"><a href="/dashboard"><i class="fa-solid fa-house"></i> Home</a></li>
-              {% block breadcrumb %}
-              <li class="breadcrumb-item active"><span>Dashboard</span></li>
-              {% endblock %}
-            </ol>
-          </nav>
-        </div>
-      </header>
-
-      <!-- Area Konten Dinamis -->
-      <div class="body flex-grow-1">
-        <div class="container-fluid px-4">
-          <!-- Flash alert sukses & error global -->
-          {% if success_msg %}
-          <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
-            <i class="fa-solid fa-circle-check me-2"></i> {{ success_msg }}
-            <button type="button" class="btn-close" data-coreui-dismiss="alert" aria-label="Close"></button>
+              <div class="hidden sm:block leading-tight">
+                <div class="text-sm font-semibold text-slate-900 max-w-[160px] truncate">{{ user.full_name }}</div>
+                <div class="text-[11px] font-medium text-brand-600 uppercase tracking-wide">{{ user.role.value|replace('_', ' ') }}</div>
+              </div>
+              <a href="/logout" data-confirm-logout="true" title="Keluar dari Sistem" class="ml-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-brand-600 hover:bg-brand-50 border border-slate-200 transition-colors">
+                <i class="fa-solid fa-right-from-bracket"></i>
+                <span class="hidden md:inline">Keluar</span>
+              </a>
+            </div>
           </div>
-          {% endif %}
+        </header>
 
-          {% if error_msg %}
-          <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
-            <i class="fa-solid fa-triangle-exclamation me-2"></i> {{ error_msg }}
-            <button type="button" class="btn-close" data-coreui-dismiss="alert" aria-label="Close"></button>
-          </div>
-          {% endif %}
-
+        <!-- AREA KONTEN HALAMAN -->
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
           {% block content %}{% endblock %}
-        </div>
-      </div>
+        </main>
 
-      <!-- Footer Bawah -->
-      <footer class="footer px-4 border-top">
-        <div>
-          <a href="#">PresensiPintar</a> &copy; 2026 Sistem Absensi SMP Terpadu.
-        </div>
-        <div class="ms-auto">
-          Didukung oleh <a href="https://coreui.io" target="_blank" rel="noopener">CoreUI Free Bootstrap Admin Template</a>
-        </div>
-      </footer>
+        <!-- FOOTER -->
+        <footer id="appFooter" class="bg-white border-t border-slate-200 px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+          <div>
+            &copy; {{ current_year|default(2026) }} <strong class="text-slate-700">PresensiPintar SMP</strong> — Sistem Informasi Presensi Terpadu.
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="inline-flex items-center gap-1 text-emerald-600 font-medium">
+              <i class="fa-solid fa-circle-check text-[10px]"></i> Terproteksi ISO/IEC 27001
+            </span>
+          </div>
+        </footer>
+      </div>
     </div>
 
-    <!-- Scripts CoreUI & Vendors -->
-    <script src="/static/vendors/@coreui/coreui/js/coreui.bundle.min.js"></script>
-    <script src="/static/vendors/simplebar/js/simplebar.min.js"></script>
+    <!-- Skrip UI Interaktif & Keamanan Terdaftar -->
+    <script src="/static/js/app-ui.js"></script>
     {% block extra_js %}{% endblock %}
   </body>
 </html>

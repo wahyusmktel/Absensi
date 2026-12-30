@@ -2,115 +2,178 @@
 <html lang="id">
   <head>
     <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-    <title>Masuk - PresensiPintar Absensi SMP</title>
-    <link rel="icon" type="image/png" sizes="32x32" href="/static/assets/favicon/favicon-32x32.png">
-    
-    <!-- CoreUI & Font Awesome styles -->
-    <link rel="stylesheet" href="/static/vendors/simplebar/css/simplebar.css">
-    <link rel="stylesheet" href="/static/css/vendors/simplebar.css">
-    <link href="/static/css/style.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer" />
-    <script src="/static/js/config.js"></script>
-    <script src="/static/js/color-modes.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ request.state.csrf_token if request and request.state and request.state.csrf_token else '' }}">
+    <title>Masuk - PresensiPintar SMP</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+            colors: {
+              brand: {
+                50: '#fff1f2', 100: '#ffe4e6', 200: '#fecdd3', 300: '#fda4af',
+                500: '#f43f5e', 600: '#e11d48', 700: '#be123c',
+              },
+            },
+          },
+        },
+      };
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="stylesheet" href="/static/css/app-tailwind.css">
   </head>
-  <body>
-    <div class="bg-body-tertiary min-vh-100 d-flex flex-row align-items-center">
-      <div class="container" style="max-width: 32rem">
-        <div class="d-flex flex-column gap-3">
-          
-          <!-- Logo & Brand Header -->
-          <div class="text-center mb-2">
-            <div class="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded-circle p-3 mb-2 shadow-sm" style="width: 64px; height: 64px;">
-              <i class="fa-solid fa-graduation-cap fa-2x"></i>
+  <body class="min-h-screen bg-slate-50 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8">
+    {% set _ft = request.state.flash_toast if (request and request.state and request.state.flash_toast) else none %}
+    {% if _ft %}
+    <div id="serverFlashToast" class="hidden" data-message="{{ _ft.message }}" data-category="{{ _ft.category }}"></div>
+    {% elif error_msg is defined and error_msg %}
+    <div id="serverFlashToast" class="hidden" data-message="{{ error_msg }}" data-category="error"></div>
+    {% endif %}
+
+    <div class="max-w-4xl w-full mx-auto bg-white rounded-3xl shadow-xl shadow-slate-200/70 border border-slate-200/80 overflow-hidden grid grid-cols-1 md:grid-cols-12">
+      <!-- Panel Kiri: Informasi Brand (Putih & Aksen Merah Cerah) -->
+      <div class="md:col-span-5 bg-gradient-to-br from-brand-600 to-brand-700 text-white p-8 sm:p-10 flex flex-col justify-between">
+        <div>
+          <div class="inline-flex items-center gap-2.5 bg-white/15 backdrop-blur px-3.5 py-2 rounded-xl border border-white/20 mb-8">
+            <i class="fa-solid fa-graduation-cap text-lg"></i>
+            <span class="font-bold tracking-tight">PresensiPintar SMP</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold leading-tight mb-3">
+            Sistem Absensi & Akademik Sekolah
+          </h1>
+          <p class="text-rose-100 text-sm leading-relaxed">
+            Kelola kehadiran guru berbasis foto kelas & GPS, jadwal pelajaran, guru piket, serta laporan rekapitulasi secara cepat dan terintegrasi.
+          </p>
+        </div>
+
+        <div class="mt-8 pt-6 border-t border-white/15 space-y-2.5 text-xs text-rose-100">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-shield-halved text-white"></i>
+            <span>Standar Keamanan & Audit ISO/IEC 27001:2022</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-location-dot text-white"></i>
+            <span>Verifikasi Foto Kelas & Koordinat GPS</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-file-excel text-white"></i>
+            <span>Laporan Siap Analisa (Excel & Cetak)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel Kanan: Formulir Masuk -->
+      <div class="md:col-span-7 p-8 sm:p-10 bg-white">
+        <div class="mb-7">
+          <span class="inline-block text-xs font-semibold uppercase tracking-wider text-brand-600 bg-brand-50 px-3 py-1 rounded-full border border-brand-200 mb-3">
+            Portal Autentikasi
+          </span>
+          <h2 class="text-2xl font-bold text-slate-900">Masuk ke Akun Anda</h2>
+          <p class="text-sm text-slate-500 mt-1">Gunakan email dan kata sandi sekolah yang terdaftar.</p>
+        </div>
+
+        {% if error_msg %}
+        <div class="mb-5 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700 flex items-start gap-2.5">
+          <i class="fa-solid fa-circle-exclamation mt-0.5 text-brand-600"></i>
+          <span>{{ error_msg }}</span>
+        </div>
+        {% endif %}
+
+        <form method="post" action="/login" class="space-y-5" autocomplete="on">
+          <input type="hidden" name="csrf_token" value="{{ request.state.csrf_token if request and request.state and request.state.csrf_token else '' }}">
+          <!-- Honeypot Anti-Spam -->
+          <div class="hp-field" aria-hidden="true">
+            <label for="website_hp">Website</label>
+            <input type="text" id="website_hp" name="website_hp" tabindex="-1" autocomplete="off">
+          </div>
+
+          <div>
+            <label for="email" class="block text-sm font-semibold text-slate-700 mb-1.5">Alamat Email</label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                <i class="fa-solid fa-envelope text-sm"></i>
+              </span>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                value="{{ email|default('') }}"
+                required
+                placeholder="nama@sekolah.sch.id"
+                class="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-100 transition"
+              >
             </div>
-            <h1 class="h3 fw-bold mb-1">PresensiPintar</h1>
-            <p class="text-body-secondary small">Sistem Presensi Sekolah Menengah Pertama (Multi-Tenant)</p>
           </div>
 
-          <!-- Alert Pesan Sukses / Error -->
-          {% if success_msg %}
-          <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <i class="fa-solid fa-circle-check me-2"></i> <strong>Sukses!</strong> {{ success_msg }}
-            <button type="button" class="btn-close" data-coreui-dismiss="alert" aria-label="Close"></button>
-          </div>
-          {% endif %}
-
-          {% if error_msg %}
-          <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            <i class="fa-solid fa-triangle-exclamation me-2"></i> <strong>Gagal:</strong> {{ error_msg }}
-            <button type="button" class="btn-close" data-coreui-dismiss="alert" aria-label="Close"></button>
-          </div>
-          {% endif %}
-
-          <div class="card p-3 shadow-sm border-0">
-            <div class="card-body d-flex flex-column gap-3">
-              <div class="text-center">
-                <h2 class="h5 fw-bold mb-1">Masuk ke Akun Anda</h2>
-                <p class="text-body-secondary small mb-0">Gunakan email & kata sandi yang telah didaftarkan</p>
-              </div>
-
-              <form class="row g-3" action="/login" method="post" autocomplete="off">
-                <div class="col-12">
-                  <label class="form-label fw-semibold" for="email"><i class="fa-solid fa-envelope me-1 text-primary"></i> Alamat Email</label>
-                  <input class="form-control" id="email" name="email" type="email" placeholder="contoh: operator@smpn1.sch.id" required autofocus value="{{ email|default('') }}">
-                </div>
-
-                <div class="col-12">
-                  <div class="d-flex justify-content-between align-items-center mb-1">
-                    <label class="form-label fw-semibold mb-0" for="password"><i class="fa-solid fa-lock me-1 text-primary"></i> Kata Sandi</label>
-                  </div>
-                  <div class="input-group">
-                    <input class="form-control" id="password" name="password" type="password" placeholder="Masukkan kata sandi" required>
-                    <button class="btn btn-outline-secondary" type="button" id="togglePasswordBtn">
-                      <i class="fa-regular fa-eye" id="toggleEyeIcon"></i>
-                    </button>
-                  </div>
-                </div>
-
-                <div class="col-12 mt-2">
-                  <button class="btn btn-primary w-100 py-2 fw-semibold" type="submit">
-                    <i class="fa-solid fa-right-to-bracket me-1"></i> Masuk Sekarang
-                  </button>
-                </div>
-              </form>
+          <div>
+            <label for="password" class="block text-sm font-semibold text-slate-700 mb-1.5">Kata Sandi</label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                <i class="fa-solid fa-lock text-sm"></i>
+              </span>
+              <input
+                type="password"
+                id="password"
+                name="password"
+                required
+                placeholder="Masukkan kata sandi"
+                class="w-full pl-10 pr-11 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-100 transition"
+              >
+              <button
+                type="button"
+                id="togglePwdBtn"
+                aria-label="Tampilkan atau sembunyikan kata sandi"
+                class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-brand-600"
+              >
+                <i class="fa-solid fa-eye text-sm"></i>
+              </button>
             </div>
           </div>
 
-          <div class="card bg-body-tertiary border-0 text-center p-3">
-            <div class="text-body-secondary mb-2">
-              Sekolah Anda belum terdaftar di sistem?
-            </div>
-            <div>
-              <a class="btn btn-outline-primary btn-sm px-4 fw-semibold" href="/register">
-                <i class="fa-solid fa-school me-1"></i> Daftarkan Sekolah Baru
-              </a>
-            </div>
-          </div>
+          <button
+            type="submit"
+            data-loading-text="Memvalidasi login..."
+            class="w-full py-3 px-5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-md shadow-brand-600/20 flex items-center justify-center gap-2 transition"
+          >
+            <i class="fa-solid fa-right-to-bracket"></i>
+            <span>Masuk ke Sistem</span>
+          </button>
+        </form>
 
-          <div class="text-center text-body-tertiary small">
-            &copy; 2026 PresensiPintar. Aman & Terenkripsi.
-          </div>
+        <div class="mt-7 pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-sm">
+          <span class="text-slate-500">Sekolah Anda belum terdaftar?</span>
+          <a href="/register" class="font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1.5">
+            <span>Daftarkan Sekolah</span>
+            <i class="fa-solid fa-arrow-right text-xs"></i>
+          </a>
         </div>
       </div>
     </div>
 
-    <!-- Scripts CoreUI & Font Awesome Toggle -->
-    <script src="/static/vendors/@coreui/coreui/js/coreui.bundle.min.js"></script>
+    <p class="text-center text-xs text-slate-400 mt-6">
+      &copy; 2026 PresensiPintar SMP &bull; Keamanan Berlapis ISO/IEC 27001:2022
+    </p>
+
+    <script src="/static/js/app-ui.js"></script>
     <script>
-      const toggleBtn = document.getElementById('togglePasswordBtn');
-      const passwordInput = document.getElementById('password');
-      const eyeIcon = document.getElementById('toggleEyeIcon');
-      if (toggleBtn && passwordInput) {
-        toggleBtn.addEventListener('click', () => {
-          const isPassword = passwordInput.getAttribute('type') === 'password';
-          passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
-          if (eyeIcon) {
-            eyeIcon.className = isPassword ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
-          }
-        });
-      }
+      document.getElementById("togglePwdBtn")?.addEventListener("click", function () {
+        const input = document.getElementById("password");
+        const icon = this.querySelector("i");
+        if (input.type === "password") {
+          input.type = "text";
+          icon.classList.replace("fa-eye", "fa-eye-slash");
+        } else {
+          input.type = "password";
+          icon.classList.replace("fa-eye-slash", "fa-eye");
+        }
+      });
     </script>
   </body>
 </html>
